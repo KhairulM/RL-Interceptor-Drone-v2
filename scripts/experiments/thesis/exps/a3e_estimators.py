@@ -1,4 +1,4 @@
-"""A3e: estimator architectures, offline (user request 10-29 after A3d; docs/research_plan.md, pre-registered before
+"""A3e: estimator architectures, offline (user request 10-29 after A3d; experiments/thesis/RESEARCH_PLAN.md, pre-registered before
 any A3e result).
 
 Is the 10-step MLP window (A3a / A3d) the right estimator, or does a recurrent network (memory over the whole episode)

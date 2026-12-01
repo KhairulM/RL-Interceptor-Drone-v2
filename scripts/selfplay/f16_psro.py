@@ -1,4 +1,4 @@
-"""Thesis F16: PSRO / PSD-PSRO generation orchestrator (docs/research_plan.md, F16 A.4 and C).
+"""Thesis F16: PSRO / PSD-PSRO generation orchestrator (experiments/thesis/RESEARCH_PLAN.md, F16 A.4 and C).
 
 Starts from a bootstrap campaign directory that already holds exactly the stage-0 pursuer and stage-1 evader (cloned
 from F8b by the thesis driver). Each generation g = 1..G:

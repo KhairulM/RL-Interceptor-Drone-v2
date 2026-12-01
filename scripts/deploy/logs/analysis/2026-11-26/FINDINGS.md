@@ -1,10 +1,10 @@
 # Flight session 2026-11-26: findings
 
-Generated from `scripts/deploy/logs/flights/2026-11-26_*` with
-`python scripts/deploy/analyze_flights.py scripts/deploy/logs/flights --date 2026-11-26 --out scripts/deploy/logs/analysis/2026-11-26`.
+Generated from `scripts/deploy/logs/flights_F14/2026-11-26_*` with
+`python scripts/deploy/analyze_flights.py scripts/deploy/logs/flights_F14 --date 2026-11-26 --out scripts/deploy/logs/analysis/2026-11-26`.
 Per-flight numbers: `summary.csv`. Per-flight plots: `<flight>.png` (top view in arena coordinates, altitude,
 distance/closing speed, tilt/speed; orange line = evader policy switch).
-Operator review is in `scripts/deploy/logs/flights/annotations.json` (columns `reviewed_outcome`, `excluded`,
+Operator review is in `scripts/deploy/logs/flights_F14/annotations.json` (columns `reviewed_outcome`, `excluded`,
 `review_note` in `summary.csv`); the raw logs are unchanged.
 
 Pursuer in every flight: F14 RLS seed 200, stage 24 (trained with a 3.0 m ceiling, pursuer unconfined).
@@ -94,7 +94,7 @@ pitched the opposite way at an increasing rate until the 60 deg tilt stop. Over 
 measured roll correlates at -0.83 (16:12) and -0.48 (19:38), against +0.50 to +0.96 in every other flight.
 16:12:04 is the same, about 0.2 s later. **This is a loss of attitude control, not a manoeuvre the policy chose.**
 
-**Most likely cause: motor saturation at near-full collective thrust.**
+**Most likely cause: motor saturation at near-full collective thrust.** *(Update 2026-11-28: the 11-27 session weakens this; see `../2026-11-27/FINDINGS.md`, finding 1. That session points to an airframe asymmetry on E701.)*
 - The real pursuer reaches T/W about 1.45 at full command (fit over all counted flights). Hovering therefore
   takes about 69% collective (about 45,000 PWM). Above about 0.9 the achieved lift flattens (1.23 g measured vs
   about 1.38 g from the linear fit), consistent with the motors running out of range.

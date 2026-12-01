@@ -109,7 +109,7 @@ def run(args):
 
 
 def make_split(evaders):
-    """Pre-registered split (docs/research_plan.md §5)."""
+    """Pre-registered split (experiments/thesis/RESEARCH_PLAN.md §5)."""
     rl = [e for e in evaders if e["kind"] == "rl"]
     camps = {campaign_of(e) for e in rl}
     if HELD_OUT_CAMPAIGN in camps:

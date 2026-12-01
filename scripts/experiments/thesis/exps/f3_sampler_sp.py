@@ -1,4 +1,4 @@
-"""F3: opponent samplers in full self-play (docs/research_plan.md, Phase F, pre-registered 10-28 20:30).
+"""F3: opponent samplers in full self-play (experiments/thesis/RESEARCH_PLAN.md, Phase F, pre-registered 10-28 20:30).
 
 Campaigns as in F2b "plain" (plain obs, 9 stages x 300M). The opponent sampler changes: uniform | hedge (Roncero et
 al. 2026 eq. 12, gamma 0.7, eta 2) | qd_dpp (Hedge quality x DPP diversity over behaviour descriptors) | pfsp (hedge

@@ -1,4 +1,4 @@
-"""F13: the original thesis rules with short stages (docs/research_plan.md, F13_thesis_short_sp; pre-registered
+"""F13: the original thesis rules with short stages (experiments/thesis/RESEARCH_PLAN.md, F13_thesis_short_sp; pre-registered
 2026-11-13 01:16 before any F13 run; user decision after F11).
 
 Campaigns thesis-F13-short-s{100,200} = F9 control exactly (thesis rules, GAE fix, Hedge both roles, 13 x 50M); seed 0

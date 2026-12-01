@@ -142,6 +142,7 @@ class PursuitEvasion(IsaacEnv):
         self.reward_floor_weight = float(task_cfg.get("reward_floor_weight", 0.0))
         self.bounds_margin = float(task_cfg.get("bounds_margin", 1.0))
         self.reward_step = float(task_cfg.get("reward_step", 0.005))
+        self.reward_diagnostics = None
         # Thesis F8: "roncero" = Sanchez Roncero et al. 2026 Eqs. (8)-(11) and endings (roncero_reward.py) instead of
         # the thesis rewards / endings above. Default "thesis": unchanged.
         self.reward_mode = str(task_cfg.get("reward_mode", "thesis"))
@@ -1419,7 +1420,8 @@ class PursuitEvasion(IsaacEnv):
 
         # distance and capture were computed in _compute_state_and_obs.
         distance = self._distance
-        delta = self.prev_distance - distance
+        previous_distance = self.prev_distance
+        delta = previous_distance - distance
         # Approach + precision potential (shaping.py; gamma None = the original plain differences).
         approach_shaping, precision = shaping.shaping(
             self.prev_distance, distance, self.reward_approach_weight, self.reward_precision_weight,
@@ -1534,6 +1536,39 @@ class PursuitEvasion(IsaacEnv):
         self.stats["sum_regularisation"] -= body_rate_pen + smoothness_pen + cmd_rate_pen
         self.stats["episode_len"][:] = self.progress_buf.unsqueeze(1)
         self.stats["capture_radius"][:] = self.active_capture_radius
+
+        if self.reward_diagnostics is not None:
+            raw_approach, raw_precision = shaping.shaping(
+                previous_distance, distance, 1.0, 1.0,
+                self.reward_precision_scale, self.shaping_gamma, self._terminated)
+            raw_precision *= 1.0 - first_step
+            event = self._win.float() - self._loss.float()
+            event = torch.where(self._timeout, torch.zeros_like(event), event)
+            raw = {
+                "approach": raw_approach if self.role == PURSUER else zero,
+                "precision": raw_precision if self.role == PURSUER else zero,
+                "distance": distance if self.role == PURSUER else zero,
+                "survival": torch.ones_like(zero) if self.role == EVADER else zero,
+                "boundary": -self._bounds_proximity(agent_pos),
+                "body_rate": -torch.norm(body_rate, dim=-1),
+                "action_smoothness": -self.action_error_order1,
+                "cmd_rate": -torch.norm(cmd_rate, dim=-1, keepdim=True),
+                "terminal": event,
+            }
+            weighted = {
+                "approach": approach_shaping if self.role == PURSUER else zero,
+                "precision": precision if self.role == PURSUER else zero,
+                "distance": reward_distance,
+                "survival": torch.full_like(zero, self.reward_step) if self.role == EVADER else zero,
+                "boundary": -bounds_pen, "body_rate": -body_rate_pen,
+                "action_smoothness": -smoothness_pen, "cmd_rate": -cmd_rate_pen,
+                "terminal": terminal,
+            }
+            self.reward_diagnostics.record(raw, weighted, reward, done_mask, {
+                "capture": self._captured, "own_crash": self._agent_crash,
+                "opponent_crash": self._opp_crash, "own_oob": self._agent_oob,
+                "opponent_oob": self._opp_oob, "timeout": self._timeout,
+            })
 
         # Advance the global capture-radius curriculum once per simulator step.
         self.global_step += 1

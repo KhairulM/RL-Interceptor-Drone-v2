@@ -1,4 +1,4 @@
-"""F5: learned acceleration estimate + RLS in full self-play (docs/research_plan.md, Phase F, pre-registered 11-04 17:40).
+"""F5: learned acceleration estimate + RLS in full self-play (experiments/thesis/RESEARCH_PLAN.md, Phase F, pre-registered 11-04 17:40).
 
 New campaigns (F3 protocol, clean training, seeds 0 / 100): the pursuer observes the A2b learned acceleration estimate
 with online RLS (A2b NFacc_OA) on top of the plain observation; the evader keeps the plain observation; frozen

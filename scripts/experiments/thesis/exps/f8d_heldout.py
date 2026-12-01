@@ -1,4 +1,4 @@
-"""F8d: a stronger held-out test and a learning curve for the F8 pursuers (docs/research_plan.md, F8d_heldout;
+"""F8d: a stronger held-out test and a learning curve for the F8 pursuers (experiments/thesis/RESEARCH_PLAN.md, F8d_heldout;
 pre-registered 2026-11-11 before any F8d eval; user request: v10 no longer separates the strong pursuers). Eval only.
 
 Pursuers: F8 (thesis-F8b-roncero-s{0,100}) stages 8, 16, 24 and the F3 hedge-both s0 / s1 final pursuers (stage 8).

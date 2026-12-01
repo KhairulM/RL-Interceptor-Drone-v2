@@ -1,4 +1,4 @@
-"""F19: plain (no-estimator) pursuer at 26 stages under the thesis v2d rules (docs/research_plan.md, F19_plain26;
+"""F19: plain (no-estimator) pursuer at 26 stages under the thesis v2d rules (experiments/thesis/RESEARCH_PLAN.md, F19_plain26;
 registered 2026-11-18 16:23 before any F19 job).
 
 Seeds 0 / 100 reuse the 26-stage F11v2d campaigns and their F11c stage-24 exploiters. Seed 200 continues the 13-stage

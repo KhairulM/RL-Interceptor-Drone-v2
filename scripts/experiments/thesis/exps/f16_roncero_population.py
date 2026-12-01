@@ -1,5 +1,5 @@
 """F16_roncero_population: Hedge (F8b, reused) vs QD-DPP vs PSRO under Roncero's rules, both roles, three paired seeds
-(docs/research_plan.md#f16; design 2026-11-16, implementation decisions 2026-11-22). PSD-PSRO was dropped by the user
+(experiments/thesis/RESEARCH_PLAN.md#f16; design 2026-11-16, implementation decisions 2026-11-22). PSD-PSRO was dropped by the user
 on 2026-11-23 after its full-mechanism KL objective diverged in the smoke (the implementation stays in f16_psro.py /
 hull_kl.py, unused here); with it went the pilot, whose only purpose was choosing PSD's lambda.
 

@@ -1,4 +1,4 @@
-"""F18: recorded trajectories and offline estimator replay (docs/research_plan.md, F18_trajectories; registered
+"""F18: recorded trajectories and offline estimator replay (experiments/thesis/RESEARCH_PLAN.md, F18_trajectories; registered
 2026-11-18 13:33 before any F18 job; eval only, no training, existing checkpoints and exploiters).
 
 T1 (figures, seed 0): RLS (F14 Stage E, stage 24, live RLS) and F8 (stage 24) vs the F14/F15 switching pair (both

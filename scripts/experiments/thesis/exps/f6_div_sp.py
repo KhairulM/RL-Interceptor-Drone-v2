@@ -1,4 +1,4 @@
-"""F6: Hedge self-play with PSD-PSRO's policy-space diversity regulariser for the evaders (docs/research_plan.md,
+"""F6: Hedge self-play with PSD-PSRO's policy-space diversity regulariser for the evaders (experiments/thesis/RESEARCH_PLAN.md,
 Phase F, F6_div_sp; amendment 1, 11-05: Hedge instead of QD-DPP, so that hedge_div - hedge isolates the term).
 
 Campaigns as F3 hedge (plain obs, 9 stages x 300M, Hedge on both roles, seeds 0 / 100). New: every evader after the

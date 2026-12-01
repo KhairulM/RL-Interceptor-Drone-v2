@@ -1,4 +1,4 @@
-"""F7: pursuer floor penalty + 0.15 m capture radius in self-play (docs/research_plan.md, pre-registered 11-06 19:30).
+"""F7: pursuer floor penalty + 0.15 m capture radius in self-play (experiments/thesis/RESEARCH_PLAN.md, pre-registered 11-06 19:30).
 
 Two campaigns, F3 uniform protocol (plain obs, uniform sampler on both roles, 9 x 300M, seed 0), differing from
 thesis-F2-plain (the baseline, uniform_plain seed 0) only in: floor_r15 = 0.15 m capture radius in training and

@@ -41,7 +41,6 @@ min_spawn_separation: 1.0
 #   pursuer: +approach +precision -body_rate          +W(capture)   -W(own crash | timeout)
 #   evader:  +step                -body_rate -bounds  +W(survived)  -W(captured | own crash | own leave)
 reward_approach_weight: 7.0        # dense distance-closing (delta distance)
-# reward_approach_weight: 0.0
 reward_precision_weight: 10.0      # potential exp(-scale*d); pulls through the last meter
 reward_precision_scale: 5.0
 shaping_gamma: null                # thesis v2: gamma for potential-based shaping gamma*Phi(s')-Phi(s) (shaping.py); null = plain differences

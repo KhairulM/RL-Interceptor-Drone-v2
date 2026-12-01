@@ -1,4 +1,4 @@
-"""Resumable driver for the thesis experiments (see docs/research_plan.md).
+"""Resumable driver for the thesis experiments (see experiments/thesis/RESEARCH_PLAN.md).
 
     .venv/bin/python scripts/experiments/thesis/run.py --exp X0
 
@@ -87,6 +87,11 @@ EXPERIMENTS = {
     "F23c": "f23_v3_rls:run_f23c",
     "F24": "f24_v3_hedge:run_f24",
     "F24c": "f24_v3_hedge:run_f24c",
+    "F25": "f25_roncero_z22:run_f25",
+    "F26": "f26_reward_scales:run_f26",
+    "F27": "f27_v4_nobounds:run_f27",
+    "F27c": "f27_v4_nobounds:run_f27c",
+    "F28": "f28_v5_survival:run_f28",
     "F16": "f16_roncero_population:run_f16",
     "F16c": "f16_roncero_population:run_f16c",
 }
@@ -111,8 +116,8 @@ def main():
     mod, _, fn = EXPERIMENTS[args.exp].partition(":")
     getattr(importlib.import_module(mod), fn or "run")(args)
     log_progress(f"=== done {args.exp}")
-    if not args.smoke and args.exp not in {"F21", "F21c", "F23", "F23c", "F24", "F24c"}:
-        # F21 and F23 preserve user-owned/uncommitted research changes.
+    if not args.smoke and args.exp not in {"F21", "F21c", "F23", "F23c", "F24", "F24c", "F25", "F26", "F27", "F27c", "F28"}:
+        # These campaigns preserve user-owned/uncommitted research changes.
         import subprocess
         subprocess.run([os.path.join(HERE, "git_sync.sh"), f"thesis: {args.exp} finished"], check=False)
 

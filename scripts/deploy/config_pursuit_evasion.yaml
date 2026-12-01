@@ -23,14 +23,14 @@ policy:
   # which drone section below is "self".
   # F14 Stage E RLS, seed 200, stage 24: learned evader-acceleration estimate +
   # online RLS (obs 31). See artifacts/thesis_F14_rls_s200/README.md.
-  artifact_dir: artifacts/thesis_F23_rls_s100/pursuer
+  artifact_dir: artifacts/thesis_F24_hedge_s0/pursuer
 
 # -- Opponent -----------------------------------------------------------------
 opponent:
   mode: policy                 # policy | cf | scripted
   # mode: policy  -> artifact of the OPPOSING role (here the same campaign's
   # final evader, stage 25).
-  artifact_dir: artifacts/thesis_F23_rls_s100/evader
+  artifact_dir: artifacts/thesis_F23_rls_s200/evader_stage23
   # mode: policy only: hand the opponent drone to a second policy during the run (the thesis
   # switching evaders). The new policy keeps the drone's previous action. null = no switch.
   # F8 -> F10: artifact_dir = artifacts/thesis_F8_roncero_s0/evader and
@@ -45,7 +45,7 @@ opponent:
     virtual: false             # true: no opponent drone; the agent chases a virtual point.
     yaw_deg: 0.0               # Yaw of every setpoint (deg).
     anchor: [0.5, 0.0, 1.0]    # Start / hover point [x, y, z] (m, mocap world); flee holds this z.
-    speed: 2.0                 # linear / flee speed, apf maximum speed (m/s).
+    speed: 1.5                 # linear / flee speed, apf maximum speed (m/s).
     direction: [1.0, 0.0, 0.0] # linear: world-frame travel direction (normalised at load).
     radius: 1.0                # circular: orbit radius (m).
     omega: 1.0                 # circular: angular rate (rad/s).
@@ -145,15 +145,15 @@ safety:
   enabled: true
   strict_preflight: false        # refuse to take off if mocap is not aligned / the estimator has not converged /
                                 # a drone starts outside the arena, not level or with a stale / non-finite state
-  evader_geofence_margin: 0.3   # evader's hard fence = arena + margin (incl. ceiling) -> LAND
-  pursuer_geofence_margin: 0.3  # pursuer's fence; null = none (training lets the pursuer leave the arena).
+  evader_geofence_margin: 0.1   # evader's hard fence = arena + margin (incl. ceiling) -> LAND
+  pursuer_geofence_margin: 0.1  # pursuer's fence; null = none (training lets the pursuer leave the arena).
                                 # Set to the room the lab has beyond the arena walls and below the ceiling.
-  stop_lookahead_s: 0.3         # predicted position (p + v * t) outside the fence -> HOLD
+  stop_lookahead_s: 0.0         # predicted position (p + v * t) outside the fence -> HOLD
   min_altitude: 0.10            # -> EMERGENCY (motors off); also checked throughout shutdown
   max_descent_speed: 2.5        # m/s below descent_check_alt -> HOLD (brake; motors-off would hit harder)
   descent_check_alt: 0.6
-  max_tilt_deg: 60.0            # -> EMERGENCY
-  max_body_rate_deg: 720.0      # -> EMERGENCY
+  max_tilt_deg: 90.0            # -> EMERGENCY
+  max_body_rate_deg: 900.0      # -> EMERGENCY
   max_speed: 6.0                # m/s -> LAND
   min_separation: 0.0           # m, 0 = off (rely on the capture stop); e.g. 0.20 on hardware -> HOLD
   telemetry_timeout: 0.1        # s without state packets from a drone -> HOLD

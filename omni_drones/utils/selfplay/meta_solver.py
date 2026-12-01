@@ -1,4 +1,4 @@
-"""Thesis F16: general-sum bimatrix Nash solver for the PSRO / PSD-PSRO restricted game (docs/research_plan.md, F16 C.2).
+"""Thesis F16: general-sum bimatrix Nash solver for the PSRO / PSD-PSRO restricted game (experiments/thesis/RESEARCH_PLAN.md, F16 C.2).
 
 Lemke-Howson (von Stengel's polytope formulation) started from every one of the m + n initial dropped labels, on an
 exact integer tableau (Bareiss pivoting) with the lexicographic minimum-ratio rule over the initial-basis columns, so

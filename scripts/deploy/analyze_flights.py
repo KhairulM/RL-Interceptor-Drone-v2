@@ -142,6 +142,9 @@ def main():
     annotations = json.load(open(ann_path)) if os.path.isfile(ann_path) else {}
     rows = []
     for csv_path in sorted(glob.glob(os.path.join(args.log_dir, f"{args.date}*.csv"))):
+        if len(pd.read_csv(csv_path)) == 0:   # stopped before the first tick (header only)
+            print("skipped, no ticks logged:", os.path.basename(csv_path))
+            continue
         row, d, meta = analyse(csv_path, annotations)
         plot(d, meta, row, os.path.join(args.out, row["flight"] + ".png"))
         rows.append(row)

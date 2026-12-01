@@ -1,5 +1,5 @@
 """F9: which part of Roncero et al.'s rules removes the floor-lure exploit? One change at a time on top of the thesis
-rules (docs/research_plan.md, F9_ablation_sp; pre-registered 2026-11-10 before any F9 run; user request after F8).
+rules (experiments/thesis/RESEARCH_PLAN.md, F9_ablation_sp; pre-registered 2026-11-10 before any F9 run; user request after F8).
 
 Four campaigns, seed 0, Hedge on both roles, 13 stages x 50M frames, all with `algo.gae_cut_at_truncation=true`:
 control = thesis rules; no_timeout = the timeout gives 0 to both roles; beta = the pursuer's capture reward x Roncero's

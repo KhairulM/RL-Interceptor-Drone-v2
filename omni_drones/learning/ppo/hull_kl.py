@@ -1,4 +1,4 @@
-"""Thesis F16: PSD-PSRO's own-policy-hull distance for PPO (Yao et al. 2023, Eq. 14-17; docs/research_plan.md F16 C.4-6).
+"""Thesis F16: PSD-PSRO's own-policy-hull distance for PPO (Yao et al. 2023, Eq. 14-17; experiments/thesis/RESEARCH_PLAN.md F16 C.4-6).
 
 The new policy pi maximises  u(pi, sigma_opp) + lam * min_{q in Hull(old policies)} KL(P_pi || P_q)  where P_. is the
 distribution of the learner's own action sequence (environment and opponent terms cancel). A hull member q with

@@ -1,4 +1,4 @@
-"""F11: self-play under the thesis v2 rules (docs/research_plan.md, F11_v2_sp; pre-registered 2026-11-11; amendment 2
+"""F11: self-play under the thesis v2 rules (experiments/thesis/RESEARCH_PLAN.md, F11_v2_sp; pre-registered 2026-11-11; amendment 2
 after the failed v2a pilot: plain-difference shaping; amendment 3 after the failed v2b gate: weights 7 / 10, user choice A; amendment 4 after the failed v2c gate: the pursuer
 keeps its -100 timeout, only the evader's timeout bonus is removed).
 

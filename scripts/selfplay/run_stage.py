@@ -529,8 +529,25 @@ def main(cfg):
     policy = _make_policy(cfg, env, base_env)
 
     mode = str(cfg.mode).lower()
+    if mode == "train" and cfg.get("reward_diagnostics_dir", None):
+        if (base_env.reward_mode != "thesis" or base_env.shaping_gamma is not None
+                or not base_env.pursuer_bounds_penalty or not base_env.abl_no_timeout
+                or base_env.abl_closing_discount):
+            raise ValueError("Per-step reward diagnostics currently require the V3 reward rules")
+        from omni_drones.utils.reward_diagnostics import RewardDiagnostics
+        base_env.reward_diagnostics = RewardDiagnostics({
+            "role": base_env.role, "seed": int(cfg.seed), "stage": int(cfg.stage),
+            "step_dt": float(cfg.sim.dt) * int(cfg.sim.substeps),
+            "task": OmegaConf.to_container(cfg.task, resolve=True),
+            "algo": OmegaConf.to_container(cfg.algo, resolve=True),
+            "init_policy": cfg.get("init_policy", None),
+        })
     if mode == "train":
         _run_train(cfg, env, base_env, policy)
+        if base_env.reward_diagnostics is not None:
+            path = os.path.join(cfg.reward_diagnostics_dir, f"stage{cfg.stage}_{base_env.role}_train.json")
+            base_env.reward_diagnostics.write(path)
+            logging.info(f"wrote exact per-step reward diagnostics to {path}")
     elif mode == "eval":
         _run_eval(cfg, env, base_env, policy)
     else:

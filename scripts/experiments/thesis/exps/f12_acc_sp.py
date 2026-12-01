@@ -1,4 +1,4 @@
-"""F12: does the learned acceleration estimator still help under the thesis v2 rules? (docs/research_plan.md,
+"""F12: does the learned acceleration estimator still help under the thesis v2 rules? (experiments/thesis/RESEARCH_PLAN.md,
 F12_acc_v2_sp; pre-registered 2026-11-12 before any F12 run; user request, queued after F11.)
 
 Campaigns thesis-F12-acc-s{0,100} = F11 v2d (rules and pilot settings from F11, Hedge both roles, 26 x 50M, same

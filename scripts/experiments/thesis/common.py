@@ -1,4 +1,4 @@
-"""Shared helpers for the thesis experiments (docs/research_plan.md).
+"""Shared helpers for the thesis experiments (experiments/thesis/RESEARCH_PLAN.md).
 
 Every Isaac job is a subprocess of scripts/selfplay/run_stage.py (one simulation per process). Jobs are skipped when
 their output JSON already exists, so re-running an experiment resumes it.

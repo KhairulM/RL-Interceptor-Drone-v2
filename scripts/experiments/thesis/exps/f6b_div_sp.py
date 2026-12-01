@@ -1,4 +1,4 @@
-"""F6b: F6 (Hedge self-play + evader diversity term) with the term redesigned (docs/research_plan.md, Phase F,
+"""F6b: F6 (Hedge self-play + evader diversity term) with the term redesigned (experiments/thesis/RESEARCH_PLAN.md, Phase F,
 F6b_div_sp; pre-registered 2026-11-08 before any F6b run).
 
 F6's term saturated (mean-only KL divided by sigma ~0.03, always >> cap 2) and acted as a +2 per-step survival bonus,

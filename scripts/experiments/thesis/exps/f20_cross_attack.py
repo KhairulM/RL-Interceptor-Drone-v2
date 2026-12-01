@@ -1,5 +1,5 @@
 """F20: swap the F14 single-rules (thesis-rule) exploiters between F8 and RLS-26 within each seed
-(docs/research_plan.md, F20_cross_attack; registered 2026-11-19 17:11 before any F20 job; eval only)."""
+(experiments/thesis/RESEARCH_PLAN.md, F20_cross_attack; registered 2026-11-19 17:11 before any F20 job; eval only)."""
 
 import json
 import os

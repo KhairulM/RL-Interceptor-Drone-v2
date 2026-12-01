@@ -1,14 +1,20 @@
 # Results (thesis experiments)
 
-Measured results only. Each section is filled when the experiment finishes, with exact numbers, CIs, number of seeds/episodes, and any deviation from [the plan](../../docs/research_plan.md). Predictions are in the plan and are compared here as "prediction held / did not hold".
+Measured results only. Each section is filled when the experiment finishes, with exact numbers, CIs, number of seeds/episodes, and any deviation from [the plan](RESEARCH_PLAN.md). Predictions are in the plan and are compared here as "prediction held / did not hold".
 
 **Standing conventions (apply to every section).**
 - J = neutralisation rate (capture, evader crash or evader out of bounds), mean over seeds; [ ] = 95 % bootstrap CI over seeds (with 2 seeds, the range of the two values); "supported" = paired CI excludes 0 (coarse with 3-5 seeds). M0 = plain pursuer (observes evader position + velocity, no acceleration).
 - Training radius and primary results: 0.10 m. **0.15 m values are eval-only exact re-scores** of the same episodes ([R15_rescore/](R15_rescore/), `rescore.py`). Every policy and exploiter was trained for 0.10 m, so **J at 0.15 m is an upper bound and exploitability a lower bound for a 0.15 m game**. Sections below write "(0.15 m convention)" for this. Exception: F7 trained its pursuers and exploiters at 0.15 m.
 
-## Summary (updated 2026-11-26 KST; details in the sections below)
+## Summary (updated 2026-11-30 KST; details in the sections below)
 
 One finding per bullet, 0.10 m unless marked; numbers are copied from the linked sections.
+
+- **F26 (short unchanged-V3 reward diagnostic, one seed):** in the learned-opponent stages, action smoothness plus commanded-rate costs contribute 88.55 % of the pursuer's and 80.79 % of the evader's absolute weighted reward magnitudes. Precision contributes only 0.18 % for the pursuer. Evader dense penalties average 0.829 per step against +0.100 survival, giving mean dense reward -0.729. These flag scale/exposure imbalance, not proven reward hacking or converged-policy behavior ([F26](#f26)).
+
+- **F24 (F23 + Hedge on both roles + 0.3 m boundary margin, 3 seeds):** not uniformly better than F23. Mean cross-campaign J is 0.790 (F23 0.813), own-rule attacker J 0.789 (0.840) and lure attacker J 0.450 (0.261), but each changes sign across seeds. The only seed-consistent contrast is lower post-switch capture (-0.064 on all seeds; post-switch J unchanged). Each seed fails differently: s100 leaves the arena (cross pursuer OOB 0.331) and is lured into crashes (0.803); s200 is out-survived (attacker timeouts 0.60). Seed 0 keeps J >= 0.771 on all four tests, the best worst case of any F23/F24 pursuer. Live-vs-frozen RLS +0.005 (prediction held); timeout > pursuer-OOB did not hold ([F24](#f24)).
+
+- **F23 (v3 + acceleration estimator/RLS, 3 seeds):** preliminary cross-campaign J is 0.813 and same-rule fresh-exploiter J is 0.840; against fresh thesis-rule lure exploiters J is 0.261, with large seed variation. F23 used uniform sampling, not its preregistered Hedge; F14 contrasts are historical and non-causal. Full switch and reward-diagnostic analysis remains pending ([F23](#f23)).
 
 - **F16 (population methods under Roncero's rules, 3 seeds; PSD dropped):** neither QD-DPP nor general-sum PSRO beats Roncero's Hedge. QD-DPP - Hedge final G1 is -0.013 (inconclusive; its sampling differs from Hedge's by only 2-5 % TV), but its attack-bank worst case is notably lower (final -0.250, mixture -0.235, thesis endings). PSRO is notably worse (final G1 -0.231, strong-16 -0.386) because its meta-game Nash is pure in 34 of 36 generations, so each oracle trains against one frozen opponent. Directions hold at 0.15 m and under Roncero endings, except that QD-DPP's final-pursuer attack deficit vanishes under Roncero endings ([F16](#f16)).
 
@@ -71,9 +77,9 @@ One finding per bullet, 0.10 m unless marked; numbers are copied from the linked
 - Diagnostics and F2c: the adaptation gap rests on 2 exploiters (X3); gate G1 still passes (X4); the game is more transitive (X1). F2c acc exploitability 0.327 vs plain 0.746 (one exploiter each).
 - F14's conclusion is unchanged: RLS G1/G2 gaps are -0.023/+0.120 at 13 stages and -0.019/+0.107 at 26 stages; longer training does not make both positive ([F14](#f14)).
 
-**Completed / open (updated 2026-11-16 12:03 KST)**: F14 and the F15 switch-baseline evaluation are complete. F15 reused 36 audited F14 cells and added 12 F8 evaluations; all four arm smoke checks passed. Results are descriptive over three training seeds and do not establish a causal or seed-robust F8-vs-RLS difference. [F17](../../docs/research_plan.md#f17) (F8 rules + learned acceleration estimator/RLS on the pursuer; tests whether summary row 10's rule confound hides an estimator effect on G1/G2) is registered and running; no F17 results yet. F16 has since completed (see the F16 paragraph below). Default held-out test for new experiments: v10 + F8d's 16 strong finals. Other open items remain separate: opponent sensor noise (A3b-d, F4, F5; audit), seed-CI method, F5 Exp 2 (paused), exploiter-augmented pool, and the F16 sampler/diversity comparison.
+**Completed / open (updated 2026-11-16 12:03 KST)**: F14 and the F15 switch-baseline evaluation are complete. F15 reused 36 audited F14 cells and added 12 F8 evaluations; all four arm smoke checks passed. Results are descriptive over three training seeds and do not establish a causal or seed-robust F8-vs-RLS difference. [F17](RESEARCH_PLAN.md#f17) (F8 rules + learned acceleration estimator/RLS on the pursuer; tests whether summary row 10's rule confound hides an estimator effect on G1/G2) is registered and running; no F17 results yet. F16 has since completed (see the F16 paragraph below). Default held-out test for new experiments: v10 + F8d's 16 strong finals. Other open items remain separate: opponent sensor noise (A3b-d, F4, F5; audit), seed-CI method, F5 Exp 2 (paused), exploiter-augmented pool, and the F16 sampler/diversity comparison.
 
-**F16 complete (2026-11-25):** Hedge vs QD-DPP vs PSRO under Roncero's rules, three paired seeds; PSD was dropped after its smoke (amendment 1). See [F16](#f16). **Running:** [F22](../../docs/research_plan.md#f22), a training-only F14-style RLS-26 campaign in a 2 m-ceiling arena (seed 0; deployment candidate, no predictions).
+**F16 complete (2026-11-25):** Hedge vs QD-DPP vs PSRO under Roncero's rules, three paired seeds; PSD was dropped after its smoke (amendment 1). See [F16](#f16). **Running:** [F22](RESEARCH_PLAN.md#f22), a training-only F14-style RLS-26 campaign in a 2 m-ceiling arena (seed 0; deployment candidate, no predictions).
 
 ## Contents
 
@@ -82,7 +88,7 @@ One finding per bullet, 0.10 m unless marked; numbers are copied from the linked
 - RQ1 on a fixed pool: [D1 sampler](#d1) · [D1b duplicates](#d1b) · [D1c no floor](#d1c) · [D2 exploitability](#d2)
 - RQ2 opponent model: [A1a](#a1a) · [A1b](#a1b) · [A2a](#a2a) · [A2b](#a2b) · [A3a](#a3a) · [A3b](#a3b) · [A3c](#a3c) · [A3d](#a3d) · [A3e](#a3e) · [A3f](#a3f)
 - Final runs on a fixed pool: [F1](#f1) · [F2a](#f2a)
-- Self-play: [F2b / F2c](#f2) · [F3](#f3) ([transitivity](#f3-posthoc)) · [F4](#f4) · [F5](#f5) ([post-hoc](#f5-posthoc)) · [F6](#f6) · [F7](#f7) · [F6b](#f6b) · [F8](#f8) ([post-hoc](#f8-posthoc), [F8d](#f8d)) · [F9](#f9) · [F10](#f10) ([three seeds](#f10-seeds)) · [F11](#f11) · [F13](#f13) · [F14: generalization, exploitability and policy switches](#f14) · [F15: switch baseline](#f15-switch-baseline) · [F16: population methods under Roncero's rules](#f16) · [F17](#f17-roncero-acc) · [F18](#f18) · [F19](#f19) · [F20](#f20) · [F21](#f21)
+- Self-play: [F2b / F2c](#f2) · [F3](#f3) ([transitivity](#f3-posthoc)) · [F4](#f4) · [F5](#f5) ([post-hoc](#f5-posthoc)) · [F6](#f6) · [F7](#f7) · [F6b](#f6b) · [F8](#f8) ([post-hoc](#f8-posthoc), [F8d](#f8d)) · [F9](#f9) · [F10](#f10) ([three seeds](#f10-seeds)) · [F11](#f11) · [F13](#f13) · [F14: generalization, exploitability and policy switches](#f14) · [F15: switch baseline](#f15-switch-baseline) · [F16: population methods under Roncero's rules](#f16) · [F17](#f17-roncero-acc) · [F18](#f18) · [F19](#f19) · [F20](#f20) · [F21](#f21) · [F23](#f23) · [F24](#f24) · [audit 2026-11-10](#audit-2026-11-10)
 
 <a id="synthesis"></a>
 
@@ -1593,7 +1599,7 @@ Findings:
 
 **Question:** do evaders still beat self-play pursuers by luring them into the floor when the game uses Roncero et al.'s reward and episode endings? (Is the weakness created by the thesis rules, or is it in the pursuer?)
 
-**Superseded first run (11-10), withdrawn.** It had two bugs ([AUDIT_2026-11-10.md](AUDIT_2026-11-10.md)): Roncero's k_sm smoothness term was 0 in the reward (computed once per physics substep), and F8c evaluated pursuer stage 8 instead of 24 (stage-capped policy loader). Its campaigns stay on disk as a "Roncero without smoothness" variant (in-campaign lure rates also 0.00); outputs in `F8_roncero_sp/archive_stage8_pursuer_20261110/` and `archive_ksm0_roncero_exploiters_20261110/`. Everything below is from the re-run (amendment 2, 11-10 19:25).
+**Superseded first run (11-10), withdrawn.** It had two bugs ([audit appendix](#audit-2026-11-10)): Roncero's k_sm smoothness term was 0 in the reward (computed once per physics substep), and F8c evaluated pursuer stage 8 instead of 24 (stage-capped policy loader). Its campaigns stay on disk as a "Roncero without smoothness" variant (in-campaign lure rates also 0.00); outputs in `F8_roncero_sp/archive_stage8_pursuer_20261110/` and `archive_ksm0_roncero_exploiters_20261110/`. Everything below is from the re-run (amendment 2, 11-10 19:25).
 
 **Setup** (pre-registered 11-09 12:21; amendment 1, 12:28; amendment 2, 11-10 19:25):
 - Campaigns `thesis-F8b-roncero-s{0,100}`: our Crazyflie, observations, 4 x 4 x 2.9 m arena and 0.10 m capture radius; Hedge on both roles (gamma 0.7, eta 2); **26 stages x 50M frames = Roncero's 13 generations** (650M frames per agent).
@@ -2089,7 +2095,7 @@ Thus, switched capture improved on all three observed seed pairs, but post-switc
 
 ## F18_trajectories (complete 2026-11-18; eval only + offline replay; exploratory, descriptive)
 
-Recorded trajectories (512 of 4096 envs per job, F14 evaluation endings, 0.10 m, noise-free) of the stage-24 F14 Stage E RLS pursuers (live RLS) and the seed-0 F8 pursuer; existing checkpoints and exploiters only. Re-recording the two seed-0 lure jobs with per-episode outcomes reproduced the first recording exactly (episodes 75,487 / 8,813; J 0.0706 / 0.3687), and both equal F14's lure-exploiter J (0.071 / 0.369). Superseded first recordings: `F18_superseded/`. The estimator was replayed offline on the recorded z (live replay reproduces the pursuer's own estimate; frozen = theta held at theta_bar on the same trajectories).
+Recorded trajectories (512 of 4096 envs per job, F14 evaluation endings, 0.10 m, noise-free) of the stage-24 F14 Stage E RLS pursuers (live RLS) and the seed-0 F8 pursuer; existing checkpoints and exploiters only. Re-recording the two seed-0 lure jobs with per-episode outcomes reproduced the first recording exactly (episodes 75,487 / 8,813; J 0.0706 / 0.3687), and both equal F14's lure-exploiter J (0.071 / 0.369). The superseded first recordings were kept in `F18_superseded/` until 2026-12-01, when they were deleted in a repository clean-up. The estimator was replayed offline on the recorded z (live replay reproduces the pursuer's own estimate; frozen = theta held at theta_bar on the same trajectories).
 
 | Seed | Opponent set | Error live (m/s) | Error frozen | Live vs frozen | Drift at 2 s (median) |
 |---|---|---:|---:|---:|---:|
@@ -2233,7 +2239,7 @@ The registered rule labels a difference notable only if the absolute mean is at 
 
 ## F16_roncero_population (complete 2026-11-25; exploratory, three paired training seeds; after amendment 1)
 
-**Question.** Under Roncero's reward and episode endings, does a different opponent-population method beat Roncero's Hedge sampler? Arms: **Hedge** (F8b's three campaigns, reused training, fresh common evaluation), **QD-DPP** (quality-diversity DPP sampler on both roles) and **PSRO** (general-sum Nash meta-strategy over both roles' discounted Roncero returns, best-response oracles). The two new arms start from clones of the same F8b stage-0 pursuer and stage-1 evader. All use 26 stages x 50M, seeds 0/100/200. PSD was dropped after its smoke, so its hypotheses are not tested ([plan](../../docs/research_plan.md#f16), amendment 1). The registered primary contrast is QD-DPP - Hedge on final-policy G1; PSRO - Hedge is reported descriptively.
+**Question.** Under Roncero's reward and episode endings, does a different opponent-population method beat Roncero's Hedge sampler? Arms: **Hedge** (F8b's three campaigns, reused training, fresh common evaluation), **QD-DPP** (quality-diversity DPP sampler on both roles) and **PSRO** (general-sum Nash meta-strategy over both roles' discounted Roncero returns, best-response oracles). The two new arms start from clones of the same F8b stage-0 pursuer and stage-1 evader. All use 26 stages x 50M, seeds 0/100/200. PSD was dropped after its smoke, so its hypotheses are not tested ([plan](RESEARCH_PLAN.md#f16), amendment 1). The registered primary contrast is QD-DPP - Hedge on final-policy G1; PSRO - Hedge is reported descriptively.
 
 **Execution.** Six new campaigns (7.2B new self-play frames) and 18 attackers (100M each, 1.8B): 9.0B new learning frames (registered ceiling 13.5B), plus payoff-evaluation and evaluation rollouts. The smoke gates passed 2026-11-23 11:43. The main campaigns ran 11:43 to 11-24 11:12 on two lanes (QD-DPP about 7.3 h and PSRO about 8.2 h per campaign). F16c (mixtures, attackers, common evaluations, analysis) ran 11-24 10:32 to 11-25 08:43. No run was excluded or restarted after results were seen.
 
@@ -2305,3 +2311,182 @@ Each oracle therefore trains against a single frozen opponent, the same one for 
 - Full general-sum PSRO with max-entropy Nash selection is notably worse on every generalization measure. It degenerates into repeated best responses against one early opponent because the empirical game's equilibrium is pure.
 - These are three training seeds and descriptive. The attack bank is a finite, 100M-frame, budget-limited probe, not an exact best response. Coverage exploitability is a restricted-bank proxy.
 - PSRO's outcome is specific to this payoff definition (discounted shaped Roncero returns, 2048 episodes per cell) and selection rule. A zero-sum or win-rate payoff, or a different equilibrium selection, was not tested.
+
+<a id="f23"></a>
+
+## F23_v3_rls (evaluation jobs complete 2026-11-28 08:54 KST; preliminary selected metrics)
+
+Three stage-24 F23 pursuers against the other two F23 campaigns' 13 evaders each. Cross-campaign metrics average policies within each campaign and then average the two campaigns equally. Fresh same-rule and thesis-rule lure evaders each trained for 100M frames against their target pursuer; all results below use v3 endings and a 0.10 m capture radius. J is the union of capture, evader crash and evader OOB, so overlapping outcome flags must not be summed. Exploitability here is the budget-limited proxy 1 - J.
+
+| Metric | Seed 0 | Seed 100 | Seed 200 | Mean |
+|---|---:|---:|---:|---:|
+| Cross-campaign J | 0.8134 | 0.8404 | 0.7837 | 0.8125 |
+| Cross-campaign capture | 0.7363 | 0.8040 | 0.7396 | 0.7600 |
+| Own-rule attacker J | 0.9006 | 0.6461 | 0.9724 | 0.8397 |
+| Own-rule attacker capture | 0.8551 | 0.5835 | 0.9683 | 0.8023 |
+| Own-rule exploitability (1 - J) | 0.0994 | 0.3539 | 0.0276 | 0.1603 |
+| Lure attacker J | 0.0401 | 0.6771 | 0.0654 | 0.2609 |
+| Lure attacker capture | 0.0252 | 0.5644 | 0.0439 | 0.2112 |
+| Lure exploitability (1 - J) | 0.9599 | 0.3229 | 0.9346 | 0.7391 |
+| Lure: pursuer crash rate | 0.9616 | 0.0167 | 0.9418 | 0.6400 |
+
+Own-rule attacker episodes: 70,874 / 18,619 / 73,764; lure episodes: 85,362 / 18,620 / 81,650. Cross-cell counts range from 6,233 to 23,709. Episode rates are descriptive, not independent training seeds; no seed-level CI is claimed. Historical F14 pursuers under common v3 evaluation have cross-campaign J 0.5234 / 0.7679 / 0.6021 (mean 0.6311), but training rules, arena, horizon and sampling differ; this contrast is non-causal.
+
+**Deviation and remaining analysis.** F23 actually used uniform opponent sampling rather than the preregistered Hedge. The separate 0.15 m runs are new rollouts, not exact re-scores of the 0.10 m episodes, and are not included above. Switch-aligned analysis, reward/ending diagnostics and remaining registered statistical summaries have not yet been assessed; do not treat these selected metrics as a completed interpretation of all F23 predictions. Source: [results.json](F23_v3_rls/results.json).
+
+**Added 2026-11-28 17:20 (with F24, same script [f24_summary.py](F24_v3_hedge/analysis/f24_summary.py)).** F23 prediction 3 (live - frozen post-switch capture positive, < +0.05): **held**, +0.010 / +0.001 / +0.001 (mean +0.004); post-switch capture with live RLS 0.450 / 0.368 / 0.646 (mean 0.488). F23 prediction 2 (timeouts outnumber pursuer-OOB endings among non-capture v3 evader episodes): **did not hold** against the cross-campaign bank, where it is reversed on all three seeds (timeout 0.022 / 0.014 / 0.016 vs pursuer OOB 0.132 / 0.075 / 0.179, campaign-balanced rates); own-rule attackers: timeout 0.000 / 0.317 / 0.000 vs pursuer OOB 0.099 / 0.034 / 0.018. Prediction 1 (vs historical F14) is not assessed here. Side-by-side numbers are in [F24](#f24).
+
+<a id="f24"></a>
+
+## F24_v3_hedge (campaigns done 2026-11-27 15:12 / 22:38 / 11-28 06:03; F24c done 11-28 15:23; written up 17:20 KST; exploratory, 3 seeds)
+
+F23 restarted with two changes ([plan](RESEARCH_PLAN.md#f24)): Hedge opponent sampling on both roles, and a boundary-penalty margin of 0.3 m instead of 0.5 m (task `PursuitEvasionV3b`). Everything else is F23's: v3 endings, F5 learned acceleration estimator + live RLS, 26 x 50M frames, and the stage-24 pursuer evaluated. **Sampler check:** the stored per-stage training probabilities are non-uniform in 23 of 25 stages on every F24 seed (median max/min probability ratio 2.1-2.9). F23's are uniform in all 25 stages, which confirms F23's sampler deviation.
+
+**Method.**
+- Same as the [F23](#f23) preliminary section: J is the union of capture, evader crash and evader OOB.
+- Strong-16 is the mean over F8d's 16 strong final evaders. Cross-campaign is the average within each of the other two F24 campaigns (13 evaders each), then the two campaigns weighted equally.
+- Own-rule (V3b) and thesis-lure attackers are fresh 100M-frame evaders trained against each target pursuer.
+- Switch: the F15 protocol (F8 <-> F10 evaders, both directions, switch at 0.5 / 1.0 / 1.5 s). Post-switch rates are averaged over the 6 cells, among episodes alive at the switch (108k-119k per seed). Fixed controls use the same two evaders without a switch.
+- F24 and F23 share seed numbers only; there is no other pairing. The registered contrast rule for an F24-F23 statement: |mean| >= 0.05 and all three seeds share the sign. F24 differs from F23 in two factors, so no difference can be attributed to Hedge or to the margin alone.
+- Script and output: [analysis/f24_summary.py](F24_v3_hedge/analysis/f24_summary.py), [f24_summary.json](F24_v3_hedge/analysis/f24_summary.json). Source data: [results.json](F24_v3_hedge/results.json) and `F24_v3_hedge/evals/`.
+
+**Main results (0.10 m)**
+
+| Metric | F24 s0 | F24 s100 | F24 s200 | F24 mean | F23 mean | F24 - F23 per seed (mean) |
+|---|---:|---:|---:|---:|---:|---|
+| Strong-16 J | 0.771 | 0.649 | 0.803 | 0.741 | 0.747 | +0.071 / -0.160 / +0.070 (-0.006) |
+| Cross-campaign J | 0.899 | 0.560 | 0.912 | 0.790 | 0.813 | +0.085 / -0.280 / +0.128 (-0.022) |
+| Cross-campaign capture | 0.849 | 0.519 | 0.861 | 0.743 | 0.760 | +0.113 / -0.285 / +0.121 (-0.017) |
+| Own-rule attacker J | 0.976 | 0.996 | 0.394 | 0.789 | 0.840 | +0.076 / +0.350 / -0.579 (-0.051) |
+| Thesis-lure attacker J | 0.871 | 0.044 | 0.434 | 0.450 | 0.261 | +0.831 / -0.633 / +0.369 (+0.189) |
+| Switch: post-switch capture, live RLS | 0.412 | 0.301 | 0.561 | 0.425 | 0.488 | **-0.039 / -0.067 / -0.085 (-0.064)** |
+| Switch: post-switch J, live RLS | 0.901 | 0.791 | 0.873 | 0.855 | 0.846 | +0.011 / -0.061 / +0.078 (+0.009) |
+| Fixed-control J (F8, F10 evaders) | 0.911 | 0.814 | 0.892 | 0.872 | 0.864 | +0.009 / -0.060 / +0.075 (+0.008) |
+
+**Endings (0.10 m; rates; attacker episode counts in brackets)**
+
+| Rate | Own-rule attacker s0 / s100 / s200 | Lure attacker s0 / s100 / s200 | Cross-campaign s0 / s100 / s200 |
+|---|---|---|---|
+| episodes | 37,867 / 80,980 / 14,236 | 27,012 / 78,308 / 15,457 | 4,409-25,999 per evader |
+| pursuer crash | 0.004 / 0.003 / 0.001 | 0.022 / **0.803** / 0.001 | 0.031 / 0.036 / 0.018 |
+| pursuer OOB | 0.014 / 0.004 / 0.004 | 0.023 / 0.196 / 0.004 | 0.038 / **0.331** / 0.025 |
+| timeout | 0.006 / 0.000 / **0.602** | 0.086 / 0.000 / **0.561** | 0.035 / 0.077 / 0.047 |
+| evader crash | 0.005 / 0.034 / 0.000 | 0.056 / 0.016 / 0.001 | 0.018 / 0.009 / 0.012 |
+| evader OOB | 0.031 / 0.038 / 0.068 | 0.236 / 0.001 / 0.063 | 0.033 / 0.033 / 0.040 |
+
+Against strong-16 there are no timeouts, and the pursuer crash rate is 0.233 / 0.330 / 0.220 (F23 0.320 / 0.203 / 0.292). The outcome flags can overlap, so the rows must not be summed.
+
+**0.15 m (secondary; separate rollouts at a 0.15 m evaluation radius, not re-scores of the 0.10 m episodes, as in F23)**
+
+| Metric | F24 s0 / s100 / s200 | F24 mean | F23 mean |
+|---|---|---:|---:|
+| Strong-16 J | 0.922 / 0.879 / 0.945 | 0.915 | 0.929 |
+| Cross-campaign J | 0.981 / 0.730 / 0.970 | 0.893 | 0.957 |
+| Own-rule attacker J | 0.999 / 0.999 / 0.984 | 0.994 | 0.962 |
+| Thesis-lure attacker J | 0.997 / 0.923 / 0.940 | 0.953 | 0.856 |
+| Switch: post-switch capture, live RLS | 0.572 / 0.503 / 0.764 | 0.613 | 0.664 |
+| Switch: live - frozen post-switch capture | +0.009 / +0.003 / +0.010 | +0.007 | +0.007 |
+
+All pursuers and attackers were trained at 0.10 m, so the 0.15 m J is an upper bound for a 0.15 m game.
+
+**Predictions** ([plan](RESEARCH_PLAN.md#f24)):
+1. *Among non-capture F24 evader episodes, timeouts outnumber pursuer-OOB endings.* **Did not hold.**
+   - It holds on only one seed in each test set. Cross-campaign timeout vs pursuer OOB: 0.035 vs 0.038, 0.077 vs 0.331, 0.047 vs 0.025. Own-rule attacker: 0.006 vs 0.014, 0.000 vs 0.004, 0.602 vs 0.004.
+   - Under v3 a pursuer OOB gives the evader 0 and ends its survival reward. So these endings may be pursuer errors and not a learned evader strategy; the data cannot separate the two.
+   - For context, F23's cross-campaign comparison is reversed on all three seeds: timeout 0.022 / 0.014 / 0.016 vs pursuer OOB 0.132 / 0.075 / 0.179.
+2. *Live minus frozen-at-evaluation post-switch capture is positive but < +0.05.* **Held:** +0.008 / +0.003 / +0.004 (mean +0.005); +0.009 / +0.003 / +0.010 at 0.15 m. Updating RLS at test time still contributes almost nothing, as in F14, F15 and F21.
+
+**F24 vs F23 (descriptive).** Only one contrast meets the registered rule: **post-switch capture is lower in F24** on all three seeds (live -0.064, frozen -0.065). Post-switch J is unchanged (+0.009), so F24 ends as many switch episodes but more of them by evader crash or OOB than by capture. At 0.15 m this capture contrast does not meet the rule (-0.054 / +0.002 / -0.101). Every other contrast changes sign across seeds.
+
+**Interpretation.**
+- Hedge plus the 0.3 m margin did not produce a uniformly better pursuer than F23. Within F24 the spread between seeds is larger than any F24-F23 difference: cross J 0.560-0.912, own-rule J 0.394-0.996, lure J 0.044-0.871.
+- Each F24 seed has a different weakness:
+  - **Seed 100** leaves the arena against other campaigns' evaders (pursuer OOB 0.331), and the lure attacker crashes it (0.803).
+  - **Seed 200** is out-survived: its own-rule attacker reaches timeout in 0.602 of episodes, the lure attacker in 0.561.
+  - **Seed 0** has J >= 0.771 on all four tests (strong, cross, own-rule, lure). No other F23 or F24 pursuer does this. The next best worst case is F23 s100 at 0.646, and the rest are 0.040-0.394.
+- On the reference papers: this is not a test of Roncero's Hedge-over-uniform claim ([refs](#refs) row 1), because the margin changed too. That row is unchanged.
+
+**Caveats.** Three training seeds; episode rates are descriptive and no CI is claimed. Attacker episode counts differ by seed because surviving attackers produce longer episodes. The thesis-lure attacker trains in the base `PursuitEvasion` task, whose ceiling has been 2.2 m since 2026-11-26 (disclosed at registration). The 0.15 m runs are separate rollouts, which departs from the standing re-score convention (inherited from F23's driver).
+
+<a id="f26"></a>
+
+## F26: measured V3 reward scales (completed 2026-11-30; short diagnostic, one seed)
+
+**Setup.** Four alternating stages x 2M requested frames, 1,024 environments, seed 0, unchanged V3 weights and rules, plain observations, warm start and Hedge on both roles. Actual training transitions: 7,995,392 (1,998,848 per stage after rollout-batch rounding). Stages 0/1 bootstrap against scripted opponents; stages 2/3 train against frozen learned opponents. No V4 changes.
+
+**Measurement.** Every training transition is recorded directly at reward computation, before reset. All component sums reconstruct the reward received by PPO within the checked floating-point tolerance. Raw/weighted extrema, percentiles, signs, means, mean absolute values, early/late windows and completed-episode component sums are in [components.csv](F26_reward_scales/components.csv) and [summary.json](F26_reward_scales/summary.json). The summary also includes all four deterministic in-campaign evaluations. Disabled components retain raw measurements. Thirty-four focused tests passed, including reward equality with instrumentation off/on for both roles.
+
+**Last training stage per role (pursuer stage 2, evader stage 3).** Signed raw ranges below are observed extrema, not theoretical bounds. Mean absolute weighted reward includes zero-contribution steps.
+
+| Component | Pursuer raw min / max | Evader raw min / max | Mean absolute weighted reward: pursuer / evader |
+|---|---|---|---|
+| Approach | -0.122293 / +0.082386 | 0 / 0 | 0.059638 / 0 |
+| Precision | -0.054225 / +0.087636 | 0 / 0 | 0.001629 / 0 |
+| Distance (disabled) | 0.085208 / 4.403680 | 0 / 0 | 0 / 0 |
+| Survival | 0 / 0 | 1 / 1 | 0 / 0.100000 |
+| Boundary proximity | -1 / 0 | -1 / 0 | 0.020632 / 0.037603 |
+| Actual body rate (weight 0) | -31.037300 / -0.018764 | -101.695000 / -0.008051 | 0 / 0 |
+| Action smoothness | -1.950910 / -0.045919 | -1.961870 / -0.040446 | 0.637976 / 0.615521 |
+| Commanded rate | -1.696440 / -0.006665 | -1.700880 / -0.006019 | 0.185407 / 0.176039 |
+| Outcome | -1 / +1 | -1 / 0 | 0.024564 / 0.050629 |
+
+**Balance flags, not causal conclusions.**
+- Smoothness plus commanded-rate cost contributes 88.55 % (pursuer) / 80.79 % (evader) of absolute weighted magnitudes; smoothness alone contributes 68.61 % / 62.82 %. Training rollouts include PPO exploration, so these are not measurements of deterministic policy-command jitter alone.
+- Pursuer precision contributes 0.175 % of absolute magnitudes. Its raw p05/p95 is -0.000182 / +0.000296; pursuer separation p05/p95 is 0.871 / 2.714 m. The near-capture term is sparsely engaged, so small average magnitude does not by itself prove its weight is too small.
+- Evader mean dense cost is 0.829163 versus +0.100000 survival (8.29x); mean dense reward is -0.729163 per step. Completed timeout episodes average -535.914 return (636 episodes), versus -214.765 for own-OOB episodes (832 episodes). Different durations/states and bootstrapped failure/timeout targets prevent interpreting this as a controlled policy-preference comparison.
+- Actual body rate has zero direct reward contribution despite nonzero raw rates. The extreme -101.695 rad/s evader sample is an outlier: raw p05/p95 is -3.263 / -0.615 rad/s.
+
+**Task performance context.** Pursuer-stage-2 training ended 26,414 of 26,913 completed episodes by opponent OOB, with only 12 captures. The final-pair deterministic evaluation (stage-3 evader versus stage-2 pursuer, 2,365 episodes) has capture 0.027484, pursuer OOB 0.642706, evader OOB 0.044397 and timeout 0.284989. Thus the pilot does not establish effective capture behavior or converged optimal strategies; weak opponents and early learning affect the sampled distributions. Full reward-weight ablations or matched longer runs are needed to establish over/underoptimization causally.
+
+<a id="audit-2026-11-10"></a>
+
+## Appendix: code and results audit, 2026-11-10
+
+(Merged here on 2026-12-01 from the former `AUDIT_2026-11-10.md`; content unchanged apart from heading levels. Statuses are as of 2026-11-10; later fixes are in the experiment sections and PROGRESS.md.)
+
+Triggered by the F8c stage-cap bug. Four read-only reviews (Roncero rules + F8/F9; self-play eval/analysis F2-F8;
+fixed-pool experiments + shared infrastructure; RESULTS.md numbers vs source files). Findings marked "verified" were
+re-checked by hand before acting.
+
+### Bugs that change results
+
+| # | finding | affects | status |
+|---|---|---|---|
+| 1 | `f3_sampler_sp._policies` caps stages at 8; F8c / F9c reused it, so F8c evaluated pursuer stage 8 (not 24) and F8 evader stages 1-7 (verified from eval logs) | F8c (all numbers), F9c (not yet run) | fixed (`f8_roncero_sp.all_stages`); F8c outputs archived; F8c re-run queued; RESULTS.md marked |
+| 2 | Roncero k_sm smoothness term computed in `_pre_sim_step`, which runs once per physics substep (2 per step): always 0 in the reward (verified) | both F8 campaigns, all Roncero-rules exploiters; not thesis-rules runs or F9 | fixed 19:25 (`roncero_reward.rate_jerk`, regression test); F8 re-run from scratch as `thesis-F8b-*` (user), then F8c |
+| 3 | Frozen RL opponents get sensor noise when `include_noise=true` (opponent obs built with the agent's obs config; verified) | noisy conditions of A3b/c/d, F4 (training + eval), F4c, F5 noisy evals | open: user decision (fix + re-run noisy evals; F4 training as deviation) |
+| 4 | D1b / D1c "train" differences mixed groups (D1 with v9/evader:s15, D1b/D1c without) (verified, recomputed) | D1b, D1c tables at 0.10 / 0.15 m | fixed in RESULTS.md (like-for-like; differences ~0.02-0.03 larger, conclusions unchanged) |
+
+### Methodology
+
+- Percentile bootstrap CI over 3-5 seeds is anti-conservative (nominal 95 % covers 0 under the null 76 % at n = 3,
+  86 % at n = 5). Affects every "CI excludes 0 = supported" claim. Open: user decision (t-interval / exact sign-flip).
+- Independent noise draws for the observation and the estimator / oracle inputs of the same quantity (A3b/c/d, F4, F5):
+  estimator arms see two noisy copies. Open, with #3.
+- Paired "other campaigns' evaders" sets differ in size between arms (F6/F6b vs F3, F7, F8 roncero vs hedge). Footnote.
+- A1b `gap_closed` uses the seed-0 baseline (X4 uses the M0 seed mean); only in A1b summary.md, not RESULTS.md.
+
+### RESULTS.md transcription / prose (fixed 11-10)
+
+F1 range 0.82 -> 0.74-0.97 (+ reference row 5), F6b +0.011 -> +0.012, F2a CI bound, F3 per-seed rounding, X4 0.21 ->
+0.20, X1 episode max, F7 cross-play pair order, D1c floor mass, exploitability "upper" -> "lower" bound at 0.15 m (F5,
+F6), F8 exploiter "762 iterations" (39 / 41 logged updates), F8 post-hoc Vendi order and s1 late-evader diversity, X3
+exploiters vs generalist seeds 3-4, F5 post-hoc capture / length / next-stage ranges, F1 "1 in 3-5" failure counts,
+stale F2a "only intervention" claim. Not changed (minor, noted): A1a/A3a/A3d/A2a ratio wording, F5 prediction 2
+wording (pre-registered metric set not re-checked), F2c v9-only vs whole-pool comparison.
+
+### Cosmetic / latent (no reported number changes)
+
+- `analyse_f8` header hard-coded the stage label; F8 metrics lacked `exploiter_roncero_pursuer_oob`; the 0.15 m re-score
+  did not clear pursuer out-of-bounds for new captures in Roncero-rules evals: fixed 11-11 (labels from the evaluated
+  checkpoints, new metric, `rescore(..., pursuer_oob_terminal=True)`), summary regenerated from the F8 re-run.
+- `f8_transitivity.py` shared-space Vendi now compares equal evader counts (F8 as E1-7 and E19-25): fixed 11-11.
+- F9 summary: reference cells for other_f9 used F8's other_f8 (fixed); pre-registered measure (a) now printed (fixed).
+- `rescore_all.py` reuses an existing mirror without refreshing it; cross-experiment reads need all inputs re-scored in
+  the same invocation.
+- Time stats in half-seconds (`sim.dt` instead of `sim.dt x substeps`) in `time_to_capture` / classic eval; terminal
+  stats snapshot one step stale; motor effort double-counted on reset steps; checkpoint loading falls back to
+  `strict=False`; `rl_policies` silently skips missing checkpoints; `f5_outcomes.ARMS` lacks seed 300.
+- `use_time_encoding` feeds only the unused `state` key: no network sees time.
+- Checked clean: final-policy selection in every other experiment (all eval logs), campaign seeds, opponent ids,
+  stage-1 exclusion, train/test split, sampler maths, outcome classification, transitivity / Vendi maths.

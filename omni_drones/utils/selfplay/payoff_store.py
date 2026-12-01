@@ -1,4 +1,4 @@
-"""Thesis F16: append-only two-role payoff store for the PSRO / PSD-PSRO restricted game (research_plan.md F16 C.1).
+"""Thesis F16: append-only two-role payoff store for the PSRO / PSD-PSRO restricted game (experiments/thesis/RESEARCH_PLAN.md F16 C.1).
 
 Every evaluation run appends one immutable record per (pursuer, evader) cell to ``payoffs.jsonl``: episode count,
 per-role discounted Roncero return mean / std (both roles measured, never inferred by negation), event rates and

@@ -1,4 +1,4 @@
-"""F2: final runs (docs/research_plan.md, Phase F, pre-registered 10-28 19:30).
+"""F2: final runs (experiments/thesis/RESEARCH_PLAN.md, Phase F, pre-registered 10-28 19:30).
 
 F2a  Exploitability of the acceleration-input pursuers (F1 "SU + acc", seeds 0-4): one fresh plain-obs exploiter each,
      paired with D2 "S-U" (plain obs, same seeds, same exploiter seeds).

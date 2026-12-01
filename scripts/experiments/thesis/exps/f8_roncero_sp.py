@@ -1,5 +1,5 @@
 """F8: self-play under Sanchez Roncero et al. 2026's reward and episode endings, with Hedge on both roles
-(docs/research_plan.md, F8_roncero_sp; pre-registered 2026-11-09 before any F8 run).
+(experiments/thesis/RESEARCH_PLAN.md, F8_roncero_sp; pre-registered 2026-11-09 before any F8 run).
 
 Question: do evaders still beat self-play pursuers by luring them into the floor when the game uses Roncero's rules
 (Eqs. 8-11: no reward for the opponent crashing, crash / out-of-arena / timeout are truncations, capture bonus scaled

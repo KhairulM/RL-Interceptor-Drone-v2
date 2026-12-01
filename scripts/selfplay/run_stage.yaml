@@ -36,6 +36,8 @@ eval_cutoff_steps: null
 eval_episodes_out: null    # optional .pt with the per-episode records (bootstrap CIs, across-episode curves)
 eval_traj_out: null        # optional .pt with per-step opponent-adapter inputs of evenly spaced envs (thesis A1a)
 eval_traj_envs: 512
+# Opt-in exact raw/weighted per-step distributions during V3 training; one JSON per stage.
+reward_diagnostics_dir: null
 
 # Thesis F6: policy-space diversity term vs earlier same-role checkpoints (PPOPolicy.set_diversity). Off when
 # ckpts is empty or beta is 0.

@@ -27,6 +27,10 @@ V3_RULES = f23.V3_RULES
 ROLE_OVERRIDES = f21.roles("baseline")
 RLS_OVERRIDES = f5.rls_overrides()
 STAGES = 26
+# Output-name prefix and policy-id tag of the evaluation jobs (F27c reuses this code with its own values).
+PREFIX = "v3b"
+ID = "f24"
+R015 = True   # also run every job at the 0.15 m capture radius (F27c turns this off, amendment 2026-12-01)
 
 
 def _cfg(seed, stages):
@@ -74,14 +78,14 @@ def run_f24(args):
 
 def _exploiter(target_campaign, target_ck, tag, rules, task_config, seed, opponent_extra):
     path = os.path.join(F24, "ckpt", f"{target_campaign}_{tag}.pt")
-    ckpt = train(path, [{"id": f"f24/pursuer:{target_campaign}", "kind": "rl", "checkpoint_path": target_ck,
+    ckpt = train(path, [{"id": f"{ID}/pursuer:{target_campaign}", "kind": "rl", "checkpoint_path": target_ck,
                          "metadata": {}}],
                  EXPLOIT_FRAMES, role="evader", seed=seed, extra=list(rules) + list(opponent_extra),
                  task_config=task_config)
     if ckpt is None:
         _wait(path, f"{tag} exploiter")
         ckpt = path
-    return [{"id": f"f24/evader:{target_campaign}_{tag}", "kind": "rl", "checkpoint_path": ckpt, "metadata": {}}]
+    return [{"id": f"{ID}/evader:{target_campaign}_{tag}", "kind": "rl", "checkpoint_path": ckpt, "metadata": {}}]
 
 
 def _eval(path, opponents, checkpoint, seed, switch=None, freeze=False, capture_radius=0.10, cutoff=1500):
@@ -118,17 +122,19 @@ def _eval_pool(path, opponents, checkpoint, seed, capture_radius=0.10):
 def _target_jobs(campaign, seed, checkpoint, opponents):
     out = {}
     for group, policies in opponents.items():
-        path = os.path.join(F24, "evals", f"v3b_s{seed}_{group}.json")
+        path = os.path.join(F24, "evals", f"{PREFIX}_s{seed}_{group}.json")
         out[group] = _eval_pool(path, policies, checkpoint, seed + 1000)
-        out[f"{group}_r015"] = _eval_pool(path, policies, checkpoint, seed + 1000, capture_radius=0.15)
+        if R015:
+            out[f"{group}_r015"] = _eval_pool(path, policies, checkpoint, seed + 1000, capture_radius=0.15)
     mirror = f5._mirror(RLS_OVERRIDES)
-    own = _exploiter(campaign, checkpoint, "v3b_own", V3_RULES, TASK, 12000 + seed, mirror)
-    lure = _exploiter(campaign, checkpoint, "v3b_lure", f11.OLD_RULES_EXPLOITER, "PursuitEvasion", 12500 + seed,
+    own = _exploiter(campaign, checkpoint, f"{PREFIX}_own", V3_RULES, TASK, 12000 + seed, mirror)
+    lure = _exploiter(campaign, checkpoint, f"{PREFIX}_lure", f11.OLD_RULES_EXPLOITER, "PursuitEvasion", 12500 + seed,
                       mirror)
     for name, opp in (("own_exploiter", own), ("thesis_lure_exploiter", lure)):
-        base = os.path.join(F24, "evals", f"v3b_s{seed}_{name}")
+        base = os.path.join(F24, "evals", f"{PREFIX}_s{seed}_{name}")
         out[name] = _eval(base + ".json", opp, checkpoint, seed + 1000)
-        out[f"{name}_r015"] = _eval(base + "_r015.json", opp, checkpoint, seed + 1000, capture_radius=0.15)
+        if R015:
+            out[f"{name}_r015"] = _eval(base + "_r015.json", opp, checkpoint, seed + 1000, capture_radius=0.15)
     return out
 
 
@@ -136,15 +142,17 @@ def _switch_evals(seed, checkpoint):
     for job in f15._baseline_jobs():
         if job["seed"] != seed:
             continue
-        path = os.path.join(F24, "evals", f"v3b_s{seed}_{job['group']}.json")
+        path = os.path.join(F24, "evals", f"{PREFIX}_s{seed}_{job['group']}.json")
         _eval(path, job["policies"], checkpoint, job["rng_seed"], job["switch"])
-        _eval(os.path.splitext(path)[0] + "_r015.json", job["policies"], checkpoint, job["rng_seed"], job["switch"],
-              capture_radius=0.15)
+        if R015:
+            _eval(os.path.splitext(path)[0] + "_r015.json", job["policies"], checkpoint, job["rng_seed"],
+                  job["switch"], capture_radius=0.15)
         if job["kind"] == "switch":
-            frozen = os.path.join(F24, "evals", f"v3b_s{seed}_{job['group']}_rls_frozen.json")
+            frozen = os.path.join(F24, "evals", f"{PREFIX}_s{seed}_{job['group']}_rls_frozen.json")
             _eval(frozen, job["policies"], checkpoint, job["rng_seed"], job["switch"], freeze=True)
-            _eval(os.path.splitext(frozen)[0] + "_r015.json", job["policies"], checkpoint, job["rng_seed"],
-                  job["switch"], freeze=True, capture_radius=0.15)
+            if R015:
+                _eval(os.path.splitext(frozen)[0] + "_r015.json", job["policies"], checkpoint, job["rng_seed"],
+                      job["switch"], freeze=True, capture_radius=0.15)
 
 
 def run_f24c(args):

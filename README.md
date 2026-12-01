@@ -11,7 +11,7 @@ A fork of [OmniDrones](https://github.com/btx0424/OmniDrones) focused on trainin
 ## Thesis experiments and RA-L paper
 
 The thesis experiments (QD-DPP opponent sampling, learned opponent-acceleration model with online RLS) live
-on branch `thesis-experiments`. Start with [docs/research_plan.md](docs/research_plan.md), then
+on branch `thesis-experiments`. Start with [experiments/thesis/RESEARCH_PLAN.md](experiments/thesis/RESEARCH_PLAN.md), then
 [experiments/thesis/RESULTS.md](experiments/thesis/RESULTS.md) and
 [experiments/thesis/PROGRESS.md](experiments/thesis/PROGRESS.md). The IEEE RA-L paper is written from these
 results.

@@ -1,5 +1,5 @@
 """F10: why is F9's control pursuer (thesis rules, 13 x 50M, GAE truncation fix) hardly lurable when F3's hedge pursuer
-(thesis rules, 9 x 300M, no fix) is? One campaign = F9 control without the GAE fix (docs/research_plan.md,
+(thesis rules, 9 x 300M, no fix) is? One campaign = F9 control without the GAE fix (experiments/thesis/RESEARCH_PLAN.md,
 F10_gae_sp; pre-registered 2026-11-11 before any F10 run; user chose this single cell).
 
 Campaign thesis-F10-nofix-s0: seed 0, Hedge both roles, 13 stages x 50M, thesis rules, `algo.gae_cut_at_truncation`

@@ -1,4 +1,4 @@
-"""Thesis F16 algorithm gates (docs/research_plan.md F16 D): meta-game solver, payoff store, episode-reset opponent
+"""Thesis F16 algorithm gates (experiments/thesis/RESEARCH_PLAN.md F16 D): meta-game solver, payoff store, episode-reset opponent
 sampling, own-policy-hull KL objective (exact small-tree gradients), lambda-zero equality with PSRO."""
 
 import copy
