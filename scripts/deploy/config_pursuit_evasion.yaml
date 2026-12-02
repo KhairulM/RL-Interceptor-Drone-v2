@@ -23,14 +23,16 @@ policy:
   # which drone section below is "self".
   # F14 Stage E RLS, seed 200, stage 24: learned evader-acceleration estimate +
   # online RLS (obs 31). See artifacts/thesis_F14_rls_s200/README.md.
-  artifact_dir: artifacts/thesis_F24_hedge_s0/pursuer
+  # artifact_dir: artifacts/thesis_F25_roncero_s0/pursuer
+  artifact_dir: artifacts/thesis_F31_v7_s0/pursuer
 
 # -- Opponent -----------------------------------------------------------------
 opponent:
   mode: policy                 # policy | cf | scripted
   # mode: policy  -> artifact of the OPPOSING role (here the same campaign's
   # final evader, stage 25).
-  artifact_dir: artifacts/thesis_F23_rls_s200/evader_stage23
+  # artifact_dir: artifacts/thesis_F25_roncero_s0/evader_stage23
+  artifact_dir: artifacts/thesis_F31_v7_s0/evader_stage9
   # mode: policy only: hand the opponent drone to a second policy during the run (the thesis
   # switching evaders). The new policy keeps the drone's previous action. null = no switch.
   # F8 -> F10: artifact_dir = artifacts/thesis_F8_roncero_s0/evader and
@@ -153,7 +155,7 @@ safety:
   max_descent_speed: 2.5        # m/s below descent_check_alt -> HOLD (brake; motors-off would hit harder)
   descent_check_alt: 0.6
   max_tilt_deg: 90.0            # -> EMERGENCY
-  max_body_rate_deg: 900.0      # -> EMERGENCY
+  max_body_rate_deg: 810.0      # -> EMERGENCY
   max_speed: 6.0                # m/s -> LAND
   min_separation: 0.0           # m, 0 = off (rely on the capture stop); e.g. 0.20 on hardware -> HOLD
   telemetry_timeout: 0.1        # s without state packets from a drone -> HOLD

@@ -6,9 +6,11 @@ Measured results only. Each section is filled when the experiment finishes, with
 - J = neutralisation rate (capture, evader crash or evader out of bounds), mean over seeds; [ ] = 95 % bootstrap CI over seeds (with 2 seeds, the range of the two values); "supported" = paired CI excludes 0 (coarse with 3-5 seeds). M0 = plain pursuer (observes evader position + velocity, no acceleration).
 - Training radius and primary results: 0.10 m. **0.15 m values are eval-only exact re-scores** of the same episodes ([R15_rescore/](R15_rescore/), `rescore.py`). Every policy and exploiter was trained for 0.10 m, so **J at 0.15 m is an upper bound and exploitability a lower bound for a 0.15 m game**. Sections below write "(0.15 m convention)" for this. Exception: F7 trained its pursuers and exploiters at 0.15 m.
 
-## Summary (updated 2026-11-30 KST; details in the sections below)
+## Summary (updated 2026-12-02 KST; details in the sections below)
 
 One finding per bullet, 0.10 m unless marked; numbers are copied from the linked sections.
+
+- **F28/F30/F31/F32 (evader survival sweep on the V-rules, one seed per arm; [section](#f32)):** raising survival from 0.5 to 1.0 lowers the gen 4-6 in-campaign diagonal from 0.847 to about 0.40, but survival 1.0-2.0 gives 0.396 / 0.557 / 0.408 / 0.403 with no monotone trend and larger swings between generations than between arms. No arm meets all of F32's targets T1-T5; by the registered stopping rule **V7 (survival 1.25) is taken forward** (3/5 met: upper 0.121, lower 0.981, capture share 0.78; misses diagonal 0.557 and gen 6 pursuer exit 0.156). The three-seed confirmation has not run.
 
 - **F26 (short unchanged-V3 reward diagnostic, one seed):** in the learned-opponent stages, action smoothness plus commanded-rate costs contribute 88.55 % of the pursuer's and 80.79 % of the evader's absolute weighted reward magnitudes. Precision contributes only 0.18 % for the pursuer. Evader dense penalties average 0.829 per step against +0.100 survival, giving mean dense reward -0.729. These flag scale/exposure imbalance, not proven reward hacking or converged-policy behavior ([F26](#f26)).
 
@@ -2437,6 +2439,122 @@ All pursuers and attackers were trained at 0.10 m, so the 0.15 m J is an upper b
 - Actual body rate has zero direct reward contribution despite nonzero raw rates. The extreme -101.695 rad/s evader sample is an outlier: raw p05/p95 is -3.263 / -0.615 rad/s.
 
 **Task performance context.** Pursuer-stage-2 training ended 26,414 of 26,913 completed episodes by opponent OOB, with only 12 captures. The final-pair deterministic evaluation (stage-3 evader versus stage-2 pursuer, 2,365 episodes) has capture 0.027484, pursuer OOB 0.642706, evader OOB 0.044397 and timeout 0.284989. Thus the pilot does not establish effective capture behavior or converged optimal strategies; weak opponents and early learning affect the sampled distributions. Full reward-weight ablations or matched longer runs are needed to establish over/underoptimization causally.
+
+<a id="f28-f30-results"></a>
+
+## F28_v5_survival and F30_v6_pilots (F28 done 2026-12-01 19:16, F30 done 2026-12-02 00:22; written up 2026-12-02 KST; one seed per arm, exploratory)
+
+**Setup.** All arms use F27's setup: Hedge on both roles, F5 `nf_dvel_H10` estimator and live RLS on the pursuer, 50M frames per stage, seed 0, the first 12 stages (6 generations per role), 2.2 m ceiling, 15 s, 0.10 m capture. Each arm differs from its control in one rule:
+
+- **F28 V5:** F27's V4 with evader survival 0.1 → 0.5. Control: F27 s0, stages 0-11.
+- **F30 V6a:** V5 with no penalty (0 instead of −100) for a drone's own arena exit, both roles.
+- **F30 V6b:** V5 with survival 1.0.
+
+All measures come from the in-campaign deterministic evaluations: `F28_v5_survival/pilot.json`, `F30_v6_pilots/pilot.json` and `F30_v6_pilots/compare_f17.{json,png}`. Win rates use Roncero's definition: a pursuer win is a capture, an evader exit or an evader crash, counted over all episodes. Rows are pursuer generations, columns evader generations. The diagonal pairs evader generation k with the pursuer generation it trained against; generation 1's diagonal cell is empty.
+
+**Registered measures (generations 4-6).**
+
+| | F27 s0 (V4) | F28 V5 | F30 V6a | F30 V6b |
+|---|---|---|---|---|
+| Diagonal mean | 0.940 | 0.847 | 0.688 | **0.396** |
+| Upper cells in evader generations 4-6 | 0.324 | 0.225 | 0.771 | 0.188 |
+| Evader survival / cost / net per step | 0.100 / 0.397 / −0.297 | 0.500 / 0.404 / +0.096 | 0.500 / 0.370 / +0.130 | 1.000 / 0.416 / +0.584 |
+| Diagonal timeout, gen 4 / 5 / 6 | 0 / 0 / 0 | 0.058 / 0.001 / 0.000 | 0 / 0 / 0 | 0.090 / 0.235 / 0.317 |
+| Diagonal pursuer exit, gen 4 / 5 / 6 | 0.006 / 0.023 / 0.095 | 0.167 / 0.091 / 0.070 | 0.288 / 0.311 / 0.340 | 0.445 / 0.324 / 0.261 |
+
+Diagonal win rate for generations 2-6:
+
+| Arm | Gen 2-6 |
+|---|---|
+| F27 s0 | 0.22 / 0.23 / 0.98 / 0.96 / 0.87 |
+| V5 | 0.22 / 0.24 / 0.76 / 0.87 / 0.91 |
+| V6a | 0.83 / 0.65 / 0.68 / 0.70 / 0.68 |
+| V6b | 0.17 / 0.11 / 0.42 / 0.38 / 0.39 |
+
+**Predictions.**
+
+F28:
+1. Diagonal ≤ 0.50: **not held** (0.847).
+2. Evader net reward per step positive: **held** (+0.096).
+3. Diagonal timeouts above F27 s0 in each of generations 4-6: **held, marginally** (0.058 / 0.001 / 0.000 vs 0 / 0 / 0).
+
+F30:
+1. Diagonal ≤ 0.50: V6a **not held** (0.688); V6b **held** (0.396).
+2. Diagonal below V5's 0.847: **held** for both arms.
+
+**What the arms show.**
+
+- **V5.** Making survival net-positive did not restore the triangle. Evaders of generations 2-3 survive (diagonal timeouts about 0.75), but from generation 4 on the pursuer catches its own evader 68-86 % of the time. Positive net reward per step is not sufficient.
+
+- **V6a is degenerate. The game turns into "who leaves the arena first."**
+  - In every cell of the 6 × 6 matrix, episodes end by an arena exit: evader exits 0.63-0.97, pursuer exits 0.03-0.36.
+  - Captures are 0.002-0.003 on the diagonal (gen 2-6), and no diagonal episode times out.
+  - Because Roncero's definition counts an evader exit as a pursuer win, the matrix is high and flat: diagonal 0.65-0.83, upper 0.80, lower 0.71. These "wins" contain no interception.
+  - The pursuer's exit rate rises with its generation (0.03 → about 0.33), consistent with later pursuers learning to leave first.
+  - Conclusion: removing the −100 exit penalty while keeping exits as truncations makes leaving a free way to end the episode. Under V5's other terms, both roles prefer it to playing.
+
+- **V6b gives the most balanced self-play of the V-rules so far.**
+  - The diagonal falls to about 0.4 from generation 4 on, and timeouts rise with generation (0.09 → 0.32).
+  - Captures are 0.24-0.30 on the diagonal.
+  - Every pursuer generation still beats all earlier evaders (lower triangle 0.985), so progress between generations is kept.
+  - Cost: the pursuer exits the arena often on the diagonal (0.26-0.45, the largest single ending at generation 4). Part of the evader's diagonal success comes from the pursuer leaving, not from it being out-flown.
+
+**Post-hoc comparison with Roncero's rules + estimator + RLS (F17), first 6 generations (user request 2026-12-02; not pre-registered).** Same win definition and 6 × 6 window, from `F30_v6_pilots/compare_f17.py`. F17 also differs in arena and horizon (3.0 m ceiling, 30 s), so the comparison is descriptive only. "Upper" and "lower" here are means over all cells above or below the diagonal, unlike the registered measure above.
+
+| 6 × 6, gen 1-6 | Diag. gen 2-6 | Diag. gen 4-6 | Upper | Lower | Diag. 4-6 timeout | Diag. 4-6 capture | Diag. 4-6 pursuer exit | Diag. 4-6 evader exit |
+|---|---|---|---|---|---|---|---|---|
+| F17, 3 seeds | 0.19 | 0.23 | 0.10 | 0.98 | 0.60 | 0.09 | 0.12 | 0.13 |
+| F17 s0 | 0.18 | 0.22 | 0.06 | 0.97 | 0.73 | 0.08 | 0.05 | 0.13 |
+| F30 V6b s0 | 0.29 | 0.40 | 0.16 | 0.99 | 0.21 | 0.26 | 0.34 | 0.11 |
+| F28 V5 s0 | 0.60 | 0.85 | 0.19 | 0.99 | 0.02 | 0.79 | 0.11 | 0.04 |
+
+- V6b has the same triangle shape as F17: the lower triangle is about 0.98 and the upper about 0.1-0.2. Its diagonal is higher (0.40 vs 0.22-0.23 for generations 4-6) but much closer to F17 than V5 is (0.85).
+- The way episodes end differs:
+  - F17's evaders win mainly by surviving to the timeout (0.60-0.73, over a 30 s horizon), and captures are rare (0.08-0.09).
+  - V6b episodes end more often in a capture (0.26) or a pursuer exit (0.34), and less often in a timeout (0.21, over 15 s).
+- The two effects cannot be separated with these runs. V6b's higher capture rate may reflect a more capable pursuer under V-rule shaping, the shorter arena, or both. Its pursuer exits partly replace F17's timeouts as the evader's way to win.
+
+**Limits.** One seed per arm. F27's diagonal 4-6 spread over seeds was 0.94 / 0.86 / 0.40, so single-seed differences of this size are indicative only. Measures are from in-campaign evaluations, not from the strong bank, exploiters or the switch protocol. No external evaluation is registered for F28 or F30.
+
+<a id="f31"></a><a id="f32"></a>
+## F31_v7_pilot and F32_v8_pilots: survival sweep and rule selection (F31 done 2026-12-02 05:20, F32 done 14:20; written up 2026-12-02 KST; one seed per arm, exploratory)
+
+**Setup.** Same pilot setup as F28/F30: Hedge on both roles, F5 `nf_dvel_H10` estimator and live RLS on the pursuer, 50M frames per stage, seed 0, the first 12 stages (6 generations per role), 2.2 m ceiling, 15 s, 0.10 m capture. Every arm is V5 with a different evader survival reward (`reward_step`): V7 1.25 (F31), V8a 1.5 and V8b 2.0 (F32). V5 (0.5) and V6b (1.0) are from F28/F30. No predictions were registered for F31 or F32.
+
+All numbers are from the in-campaign deterministic evaluations: `F32_v8_pilots/pilot.json` (registered F28 measures, all five arms) and `F32_v8_pilots/targets.{py,json}` (scoring against F32 amendment 1, using F30's `compare_f17.matrices`). Win rates use Roncero's definition. Generations 4-6; "upper" and "lower" are means over all cells above or below the diagonal. F17 (Roncero's rules + estimator + RLS, 3 seeds, 3.0 m / 30 s) is a descriptive reference only.
+
+**Scoring against F32 amendment 1** (T1 diagonal ≤ 0.35; T2 upper ≤ 0.15; T3 lower ≥ 0.90; T4 diagonal pursuer exit ≤ 0.15 in each of gen 4-6; T5 diagonal capture ≥ 70 % of diagonal wins; failure sign = lower < 0.85 or any gen 4-6 diagonal pursuer exit > 0.30).
+
+| Arm (survival) | Diagonal gen 4 / 5 / 6 (mean) | Upper | Lower | Diagonal pursuer exit gen 4 / 5 / 6 | Capture share | Met | Failure sign |
+|---|---|---|---|---|---|---|---|
+| V5 (0.5) | 0.76 / 0.87 / 0.91 (0.847) | 0.193 | 0.988 | 0.17 / 0.09 / 0.07 | 0.94 | T3 T5 (2) | no |
+| V6b (1.0) | 0.42 / 0.38 / 0.39 (0.396) | 0.163 | 0.985 | 0.45 / 0.32 / 0.26 | 0.67 | T3 (1) | **yes** |
+| **V7 (1.25)** | 0.27 / 0.84 / 0.56 (0.557) | 0.121 | 0.981 | 0.03 / 0.12 / 0.16 | 0.78 | **T2 T3 T5 (3)** | no |
+| V8a (1.5) | 0.20 / 0.63 / 0.40 (0.408) | 0.205 | 0.978 | 0.24 / 0.33 / 0.35 | 0.78 | T3 T5 (2) | **yes** |
+| V8b (2.0) | 0.08 / 0.39 / 0.74 (0.403) | 0.101 | 0.978 | 0.25 / 0.15 / 0.05 | 0.64 | T2 T3 (2) | no |
+| F17, 3 seeds (ref.) | 0.25 / 0.24 / 0.20 (0.232) | 0.101 | 0.976 | 0.11 / 0.13 / 0.11 | 0.41 | T1-T4 (4) | no |
+
+The registered "upper cells in evader generations 4-6" measure gives the same pass/fail for T2 (V5 0.225, V6b 0.188, V7 0.118, V8a 0.171, V8b 0.115). Evader survival / cost / net reward per step, gen 4-6: V7 1.25 / 0.368 / +0.882; V8a 1.5 / 0.434 / +1.066; V8b 2.0 / 0.384 / +1.616.
+
+**Diagonal endings, gen 4 / 5 / 6.**
+
+| Arm | Timeout | Capture | Pursuer crash | Evader exit | Evader crash |
+|---|---|---|---|---|---|
+| V7 | 0.70 / 0.02 / 0.25 | 0.18 / 0.71 / 0.42 | 0.00 / 0.03 / 0.04 | 0.07 / 0.09 / 0.09 | 0.02 / 0.05 / 0.04 |
+| V8a | 0.54 / 0.00 / 0.21 | 0.14 / 0.54 / 0.28 | 0.02 / 0.05 / 0.05 | 0.05 / 0.08 / 0.08 | 0.01 / 0.01 / 0.03 |
+| V8b | 0.05 / 0.44 / 0.16 | 0.06 / 0.21 / 0.51 | **0.62** / 0.02 / 0.06 | 0.01 / 0.07 / 0.09 | 0.01 / 0.11 / 0.14 |
+
+**Outcome of the stopping rule (amendment 1).** No arm meets T1-T5. Branch (a) does not apply (neither V8a nor V8b meets T1-T5), so branch (b) applies: of V6b and V7, V7 meets more targets (3 vs 1; V6b also shows the failure sign). **V7 (survival 1.25) is taken forward.** As registered, survival reward alone did not reach the target on one seed: V7 misses T1 (0.557) and T4 by a small margin (gen 6 exit 0.156).
+
+**What the sweep shows.**
+
+- **No monotone trend above survival 1.0.** The gen 4-6 diagonal mean is 0.396 / 0.557 / 0.408 / 0.403 for survival 1.0 / 1.25 / 1.5 / 2.0. The generation-to-generation range inside one arm (V7 0.27-0.84, V8b 0.08-0.74) is larger than the differences between arms, so on one seed the ordering between survival ≥ 1.0 arms is not distinguishable from noise.
+- **Pursuer exits rise again at 1.5.** V8a's diagonal pursuer exits (0.24-0.35) are close to V6b's. Only V7 and V8b keep gen 5-6 exits at or below 0.16.
+- **V8b's gen 4 diagonal cell reflects a failing pursuer, not a strong evader.** The pursuer crashes in 0.62 of those episodes, which by itself sets the cell to 0.08.
+- **The remaining gap to F17 is on the diagonal only.** V7 and V8b match F17's upper (0.10-0.12) and lower (0.98) triangles.
+- **F17 fails T5.** Its diagonal wins are mostly not captures (capture share 0.41); its evaders win mainly by timeout (0.56-0.63 over 30 s). T5 is a thesis-specific target, not a property of Roncero's campaigns. V7 is more capture-driven (0.78).
+
+**Limits.** One seed per arm; F31's and F32's arms ran on the same seed, so they share initial conditions but not training noise. Amendment 1's confirmation step (V7 on seeds 100 and 200, decision on three-seed means) has not been run. Measures are in-campaign only. Per amendment 1, if the three-seed diagonal misses T1, the next lever is the pursuer's own exit cost, not a larger survival reward.
 
 <a id="audit-2026-11-10"></a>
 

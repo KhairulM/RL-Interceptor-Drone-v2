@@ -1,0 +1,8 @@
+defaults:
+  - PursuitEvasionV5
+  - _self_
+
+# Thesis v6a (F30 pilot): v5 without the arena-exit penalty for either role. Leaving the arena still ends the episode
+# (truncation) but gives the drone that left 0 instead of -100. Crashes keep -100; everything else is v5.
+ablation:
+  oob_neutral: true

@@ -39,8 +39,7 @@ def roncero_matrix(campaign):
         for j, e in enumerate(evad):
             r = matchups.get(f"{p}|{e}")
             if r:
-                o = r["outcomes"]
-                mat[i, j] = o.get("capture", 0) + o.get("evader_oob", 0) + o.get("evader_crash", 0)
+                mat[i, j] = r["neutralization_rate"]   # capture | evader OOB | evader crash, each episode once
     return mat
 
 

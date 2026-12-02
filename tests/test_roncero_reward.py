@@ -112,6 +112,18 @@ class AblationTest(unittest.TestCase):
         self.assertEqual(te2.flatten().tolist(), [False, True, False])
         self.assertEqual(tr2.flatten().tolist(), [True, False, True])
 
+    def test_v6a_own_oob_is_neutral(self):
+        # rows: own OOB (-100 -> 0), capture on the same step (kept), own crash (kept), opponent OOB (0, unchanged)
+        terminal, captured, own_oob = F(-100.0, 100.0, -100.0, 0.0), B(0, 1, 0, 0), B(1, 1, 0, 0)
+        te, tr, tmo = B(0, 1, 0, 0), B(1, 0, 1, 1), B(0, 0, 0, 0)
+        for pursuer in (True, False):
+            t2, te2, tr2 = rr.ablate(terminal, te, tr, tmo, captured, F(1, 1, 1, 1), 100.0, pursuer,
+                                     oob_neutral=True, own_oob=own_oob)
+            self.assertEqual(t2.flatten().tolist(), [0.0, 100.0, -100.0, 0.0])
+            self.assertTrue(torch.equal(te, te2) and torch.equal(tr, tr2))
+        with self.assertRaisesRegex(ValueError, "own_oob is required"):
+            rr.ablate(terminal, te, tr, tmo, captured, F(1, 1, 1, 1), 100.0, True, oob_neutral=True)
+
     def test_v3_pursuer_oob_requires_event_mask(self):
         with self.assertRaisesRegex(ValueError, "pursuer_oob is required"):
             rr.ablate(F(-100.0), B(1), B(0), B(0), B(0), F(1), 100.0, True,

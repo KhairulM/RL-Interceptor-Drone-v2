@@ -161,6 +161,7 @@ class PursuitEvasion(IsaacEnv):
         self.abl_closing_discount = bool(abl.get("closing_discount", False))
         self.abl_truncate_failures = bool(abl.get("truncate_failures", False))
         self.abl_truncate_pursuer_oob = bool(abl.get("truncate_pursuer_oob", False))
+        self.abl_oob_neutral = bool(abl.get("oob_neutral", False))   # thesis v6a: own arena exit gives 0, not -W
         # Dense per-step distance penalty (pursuer only; matches Intercept's
         # _reward_distance_to_evader = reward_distance_weight * distance). With a
         # negative weight it penalizes being far from the evader. Disabled by
@@ -1381,7 +1382,7 @@ class PursuitEvasion(IsaacEnv):
         self._terminal_reward = self.reward_terminal_weight * (
             self._win.float() - self._loss.float())
         if (self.abl_no_timeout or self.abl_closing_discount or self.abl_truncate_failures
-                or self.abl_no_timeout_evader or self.abl_truncate_pursuer_oob):
+                or self.abl_no_timeout_evader or self.abl_truncate_pursuer_oob or self.abl_oob_neutral):
             pursuer = self.role == PURSUER
             pd, ed = (self.agent_drone, self.opp_drone) if pursuer else (self.opp_drone, self.agent_drone)
             v_close = roncero_reward.closing_speed(pd.pos[:, 0], pd.vel_w[:, 0, :3], ed.pos[:, 0], ed.vel_w[:, 0, :3])
@@ -1390,7 +1391,8 @@ class PursuitEvasion(IsaacEnv):
                 self._terminal_reward, self._terminated, self._truncated, self._timeout, self._captured, beta,
                 self.reward_terminal_weight, pursuer, self.abl_no_timeout, self.abl_closing_discount,
                 self.abl_truncate_failures,
-                self.abl_no_timeout_evader, self.abl_truncate_pursuer_oob, pursuer_oob)
+                self.abl_no_timeout_evader, self.abl_truncate_pursuer_oob, pursuer_oob,
+                self.abl_oob_neutral, self._agent_oob & ~self._agent_crash)
         self.stats["reward_terminal"][:] = self._terminal_reward
         self.stats["timeout"][:] = torch.maximum(
             self.stats["timeout"], self._timeout.float())

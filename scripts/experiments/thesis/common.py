@@ -87,7 +87,9 @@ def _clean_env() -> dict:
 
 # Each Isaac process needs ~17.5 GB of host RAM (62 GB machine): at most 2 may run at once, across all drivers.
 # A third concurrent process caused repeated OOM kills on 10-28 15:40-16:14.
-MAX_ISAAC = 2
+# 2026-12-02: swap raised to 18 GB; 3 concurrent training jobs passed (peak 56.6 GB RAM, 7.4 GB swap, no OOM).
+# Aggregate fps is GPU/CPU-bound (~105k with 3 vs ~111k with 2); 3 slots are for finishing seeds together.
+MAX_ISAAC = 3
 SLOT_DIR = os.path.join(OUT, ".isaac_slots")
 
 

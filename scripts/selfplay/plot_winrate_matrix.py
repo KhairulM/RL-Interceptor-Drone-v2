@@ -2,9 +2,11 @@
 """Visualise the pursuer-vs-evader win-rate matrix from a self-play DB.
 
 Reads a run's matchups.json + pool files and builds a pursuer-generation x
-evader-generation matrix of the pursuer decisive-outcome win rate (win_rate), RL policies
-only (scripted heuristics are excluded). Saves a local
-PNG heatmap and, with --wandb, logs it to Weights & Biases as (1) an image
+evader-generation matrix of the pursuer win rate, RL policies only. The default metric is
+Roncero et al.'s definition, `neutralization_rate`: capture, evader crash or evader out of bounds,
+over all episodes (timeout and pursuer crash/out of bounds count as evader wins). `--metric win_rate`
+gives the older decisive-outcome rate (captures / (captures + pursuer crashes + timeouts)). Scripted
+heuristics are excluded. Saves a local PNG heatmap and, with --wandb, logs it to Weights & Biases as (1) an image
 panel, (2) a wandb.Table, and (3) a native heatmap custom chart built from that
 table so it is interactive in the UI.
 
@@ -12,7 +14,7 @@ Usage:
     python scripts/selfplay/plot_winrate_matrix.py \
         --db scripts/selfplay/outputs/selfplay_v2/db \
         [--wandb] [--project "RL Pursuit Evasion"] [--entity khairul-makirin-team] \
-        [--run-name winrate-matrix-v2] [--metric win_rate]
+        [--run-name winrate-matrix-v2] [--metric neutralization_rate]
 """
 import argparse
 import json
@@ -30,7 +32,7 @@ def _gen_key(pid: str):
     return (2, tag)
 
 
-def load_matrix(db, metric="win_rate"):
+def load_matrix(db, metric="neutralization_rate"):
     M = json.load(open(f"{db}/matchups.json"))["matchups"]
     purs = [p["id"] for p in json.load(open(f"{db}/pursuer_pool.json"))["policies"] if p["kind"] == "rl"]
     evad = [p["id"] for p in json.load(open(f"{db}/evader_pool.json"))["policies"] if p["kind"] == "rl"]
@@ -88,7 +90,7 @@ def save_png(purs, evad, mat, eps, out_png, metric):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--db", required=True)
-    ap.add_argument("--metric", default="win_rate")
+    ap.add_argument("--metric", default="neutralization_rate")
     ap.add_argument("--out", default=None)
     ap.add_argument("--wandb", action="store_true")
     ap.add_argument("--project", default="RL Pursuit Evasion")

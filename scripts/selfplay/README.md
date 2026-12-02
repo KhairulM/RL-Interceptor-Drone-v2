@@ -529,8 +529,7 @@ the green boundary box drawn per env.
 ### Win-rate matrix (pursuer generation × evader generation)
 
 `plot_winrate_matrix.py` turns a run's `matchups.json` into a
-pursuer-generation × evader-generation heatmap of the pursuer decisive-outcome
-win rate for RL
+pursuer-generation × evader-generation heatmap of the pursuer win rate for RL
 policies (scripted heuristics are excluded). It always writes a PNG next to the
 database and can additionally log an image, a `wandb.Table`, and an interactive
 W&B heatmap when supported:
@@ -545,7 +544,11 @@ python scripts/selfplay/plot_winrate_matrix.py \
     --run-name winrate-matrix-<run>
 ```
 
-Options: `--metric` (any numeric matchup key, default `win_rate`), `--out`,
+The default metric is Roncero et al.'s win definition, `neutralization_rate`
+(capture, evader crash or evader out of bounds, over all episodes); `--metric win_rate`
+gives the older decisive-outcome rate (captures / (captures + pursuer crashes + timeouts)).
+
+Options: `--metric` (any numeric matchup key, default `neutralization_rate`), `--out`,
 `--project`, `--entity`, `--run-name`.
 
 A healthy population shows a **staircase**: each pursuer generation beats the

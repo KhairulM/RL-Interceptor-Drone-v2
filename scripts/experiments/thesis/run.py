@@ -92,6 +92,10 @@ EXPERIMENTS = {
     "F27": "f27_v4_nobounds:run_f27",
     "F27c": "f27_v4_nobounds:run_f27c",
     "F28": "f28_v5_survival:run_f28",
+    "F29": "f29_v3b_plain:run_f29",
+    "F30": "f30_v6_pilots:run_f30",
+    "F31": "f31_v7_pilot:run_f31",
+    "F32": "f32_v8_pilots:run_f32",
     "F16": "f16_roncero_population:run_f16",
     "F16c": "f16_roncero_population:run_f16c",
 }
@@ -116,7 +120,7 @@ def main():
     mod, _, fn = EXPERIMENTS[args.exp].partition(":")
     getattr(importlib.import_module(mod), fn or "run")(args)
     log_progress(f"=== done {args.exp}")
-    if not args.smoke and args.exp not in {"F21", "F21c", "F23", "F23c", "F24", "F24c", "F25", "F26", "F27", "F27c", "F28"}:
+    if not args.smoke and args.exp not in {"F21", "F21c", "F23", "F23c", "F24", "F24c", "F25", "F26", "F27", "F27c", "F28", "F29", "F30", "F31", "F32"}:
         # These campaigns preserve user-owned/uncommitted research changes.
         import subprocess
         subprocess.run([os.path.join(HERE, "git_sync.sh"), f"thesis: {args.exp} finished"], check=False)

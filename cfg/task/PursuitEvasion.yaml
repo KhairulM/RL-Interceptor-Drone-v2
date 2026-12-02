@@ -61,7 +61,7 @@ roncero: {k_br: 0.001, k_sm: 0.002, k_b: 10.0, k_c: 10.0, k_app: 0.25, k_s: 0.00
 payoff_returns: false
 payoff_gamma: 0.99
 # Thesis F9: one Roncero component at a time on top of the thesis rules (roncero_reward.ablate); all off = thesis.
-ablation: {no_timeout: false, closing_discount: false, truncate_failures: false, no_timeout_evader: false}
+ablation: {no_timeout: false, closing_discount: false, truncate_failures: false, no_timeout_evader: false, oob_neutral: false}
 # Optional dense distance penalty (pursuer only), matching Intercept's
 # reward_distance = reward_distance_weight * distance. Negative weight penalizes
 # being far from the evader. Toggle with use_distance.

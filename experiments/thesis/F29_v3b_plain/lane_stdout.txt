@@ -1,0 +1,2 @@
+=== start F29 (--exp F29)
+campaign thesis-F29-smoke-v3b-plain start: n_stages=2 max_total_stages=2 frames_per_stage=2000000 uniform_mix=1.0 seed=0 start_role=pursuer warm_start=true wandb_mode=disabled seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F29-smoke-v3b-plain pursuer_sampler=hedge evader_sampler=hedge task=PursuitEvasionV3b num_envs=256 task_overrides=[algo.gae_cut_at_truncation=true] eval_extra_overrides=[eval_cutoff_steps=1500]
