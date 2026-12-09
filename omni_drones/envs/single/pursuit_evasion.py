@@ -995,7 +995,34 @@ class PursuitEvasion(IsaacEnv):
             f_yaw = torch.atan2(move[..., 1], move[..., 0])
             yaw = torch.where(flee_mask.reshape(-1, 1), f_yaw, yaw)
 
+        if "apf_evader" in masks:
+            v_ref = self._apf_evader_velocity(opp_pos, agent_pos)
+            m = masks["apf_evader"].reshape(-1, 1, 1)
+            # Tracked as a position target 0.5 s ahead (clamped like every heuristic), without the 1.5 m/s velocity
+            # feed-forward: with it the thrust-limited Crazyflie crashed or left the arena by itself far more often
+            # (smoke 2026-12-09 vs the F33 s0 stage-24 pursuer: evader crash 0.285 / exit 0.174 with, 0.187 / 0.079
+            # without; a planar variant was no better, 0.203 / 0.114; scripted hover 0.058 / 0.051, flee 0.105 / 0.038).
+            # Heading held at 0 (the default): the paper's APF gives only a velocity reference. Facing the flee direction
+            # flipped the yaw setpoint by up to 180 deg whenever the field turned, and the resulting yaw-torque demand cost
+            # the Crazyflie its lift (recorded dives at 2-5 m/s far from the pursuer, 2026-12-09).
+            target = torch.where(m, opp_pos + v_ref * self.heur_lookahead, target)
+
         return self._clamp_heuristic_target(target), yaw, vel
+
+    def _apf_evader_velocity(self, pos: torch.Tensor, pursuer_pos: torch.Tensor) -> torch.Tensor:
+        """Velocity reference of Sanchez Roncero et al.'s APF evader (2026, Sec. IV-B c): repulsion
+        k r / |r|^alpha from the pursuer (r points away from it) and from each arena face (bounds inset by
+        0.25 m), each active within 4 m; the normalised sum is tracked at 1.5 m/s. Thesis FINAL_RESULTS test only."""
+        k_p, k_w, alpha_p, alpha_w, reach, inset, speed = 0.5, 0.5, 2.0, 2.0, 4.0, 0.25, 1.5
+        r = pos - pursuer_pos
+        d = r.norm(dim=-1, keepdim=True).clamp_min(1e-3)
+        force = torch.where(d < reach, k_p * r / d ** alpha_p, torch.zeros_like(r))
+        lo = torch.tensor([-self.arena_half_xy, -self.arena_half_xy, self.arena_z_min], device=pos.device) + inset
+        hi = torch.tensor([self.arena_half_xy, self.arena_half_xy, self.arena_z_max], device=pos.device) - inset
+        for dist, sign in ((pos - lo, 1.0), (hi - pos, -1.0)):   # distance to the low / high face of each axis
+            dist = dist.clamp_min(1e-2)
+            force = force + torch.where(dist < reach, sign * k_w / dist ** (alpha_w - 1.0), torch.zeros_like(dist))
+        return speed * normalize(force)
 
     def _pursuit_guidance(self, name, self_pos, self_vel, other_pos, other_vel):
         """Target position, target velocity and yaw for a scripted pursuer chasing `other`."""
