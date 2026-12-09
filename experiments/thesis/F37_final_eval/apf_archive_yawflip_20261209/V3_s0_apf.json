@@ -1,0 +1,143 @@
+{
+  "matchups": {
+    "heur/evader:apf_evader": {
+      "episodes": 40672,
+      "eval_role": "pursuer",
+      "capture_rate": 0.6064860224723816,
+      "neutralization_rate": 0.9570958018302917,
+      "win_rate": 0.944263675688091,
+      "decisive_episodes": 26123,
+      "avg_time_to_capture": 3.0152313709259033,
+      "time_to_neutralize_censored": 3.5245397090911865,
+      "avg_episode_time": 3.307894468307495,
+      "avg_min_distance": 0.28967195749282837,
+      "avg_motor_effort": 1171.9527587890625,
+      "pursuer_crash_rate": 0.010523210279643536,
+      "outcomes": {
+        "capture": 0.6064860224723816,
+        "pursuer_crash": 0.010523210279643536,
+        "evader_crash": 0.27500492334365845,
+        "pursuer_oob": 0.007916994392871857,
+        "evader_oob": 0.0793912261724472,
+        "timeout": 0.025299960747361183
+      },
+      "outcome_counts": {
+        "capture": 24667,
+        "pursuer_crash": 428,
+        "evader_crash": 11185,
+        "pursuer_oob": 322,
+        "evader_oob": 3229,
+        "timeout": 1029
+      },
+      "reward_components": {
+        "approach": 8.923081398010254,
+        "precision": 3.557755470275879,
+        "survival": 0.0,
+        "body_rate": 0.0,
+        "action_smoothness": -75.28511047363281,
+        "cmd_rate": -18.441858291625977,
+        "terminal": 0.0
+      },
+      "reward_components_by_capture": {
+        "captured": {
+          "approach": 12.235994338989258,
+          "precision": 5.793045997619629,
+          "survival": 0.0,
+          "body_rate": 0.0,
+          "action_smoothness": -72.65650939941406,
+          "cmd_rate": -18.34316635131836,
+          "terminal": 0.0
+        },
+        "not_captured": {
+          "approach": 3.8172011375427246,
+          "precision": 0.11271314322948456,
+          "survival": 0.0,
+          "body_rate": 0.0,
+          "action_smoothness": -79.33631896972656,
+          "cmd_rate": -18.593965530395508,
+          "terminal": 0.0
+        }
+      },
+      "behaviour": {
+        "features": [
+          "evader_speed",
+          "evader_altitude",
+          "evader_radius",
+          "evader_vz_abs",
+          "evader_accel",
+          "evader_lat_accel",
+          "evader_turn_rate",
+          "flee_cos",
+          "distance"
+        ],
+        "mean": [
+          0.9481165409088135,
+          0.9923100471496582,
+          1.013988733291626,
+          0.3699679672718048,
+          3.1422646045684814,
+          1.951905608177185,
+          2.094334125518799,
+          0.22716782987117767,
+          1.0725255012512207
+        ],
+        "std": [
+          0.5182456374168396,
+          0.19104591012001038,
+          0.2432696372270584,
+          0.28979626297950745,
+          1.8279951810836792,
+          1.2540379762649536,
+          2.3016011714935303,
+          0.5085210800170898,
+          0.5126643180847168
+        ]
+      },
+      "behaviour_pursuer": {
+        "features": [
+          "evader_speed",
+          "evader_altitude",
+          "evader_radius",
+          "evader_vz_abs",
+          "evader_accel",
+          "evader_lat_accel",
+          "evader_turn_rate",
+          "flee_cos",
+          "distance"
+        ],
+        "mean": [
+          1.2422202825546265,
+          1.2214714288711548,
+          0.8833761811256409,
+          0.2873680591583252,
+          3.170184850692749,
+          2.0888874530792236,
+          1.6898345947265625,
+          -0.5457174181938171,
+          1.0725255012512207
+        ],
+        "std": [
+          0.6510178446769714,
+          0.1501118391752243,
+          0.32327744364738464,
+          0.21493321657180786,
+          1.3116823434829712,
+          1.2522138357162476,
+          1.8218053579330444,
+          0.38935062289237976,
+          0.5126643180847168
+        ]
+      }
+    }
+  },
+  "eval": {
+    "cutoff_steps": 1500,
+    "steps_run": 2248,
+    "step_dt": 0.02,
+    "num_envs": 4096,
+    "switch": null,
+    "stochastic_agent": false,
+    "stochastic_opponents": false,
+    "episodes": 40672
+  }
+}

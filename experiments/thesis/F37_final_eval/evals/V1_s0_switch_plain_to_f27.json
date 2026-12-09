@@ -1,0 +1,154 @@
+{
+  "matchups": {
+    "switch:plain_to_f27:randomized": {
+      "episodes": 28770,
+      "eval_role": "pursuer",
+      "capture_rate": 0.6170663833618164,
+      "neutralization_rate": 0.723496675491333,
+      "win_rate": 0.9161892965887393,
+      "decisive_episodes": 19377,
+      "avg_time_to_capture": 4.3666276931762695,
+      "time_to_neutralize_censored": 7.349792003631592,
+      "avg_episode_time": 4.740799427032471,
+      "avg_min_distance": 0.12529197335243225,
+      "avg_motor_effort": 1677.9163818359375,
+      "pursuer_crash_rate": 0.036044489592313766,
+      "outcomes": {
+        "capture": 0.6170663833618164,
+        "pursuer_crash": 0.036044489592313766,
+        "evader_crash": 0.01717066392302513,
+        "pursuer_oob": 0.2249913066625595,
+        "evader_oob": 0.08967674523591995,
+        "timeout": 0.020403197035193443
+      },
+      "outcome_counts": {
+        "capture": 17753,
+        "pursuer_crash": 1037,
+        "evader_crash": 494,
+        "pursuer_oob": 6473,
+        "evader_oob": 2580,
+        "timeout": 587
+      },
+      "reward_components": {
+        "approach": 10.830116271972656,
+        "precision": 3.9635019302368164,
+        "survival": 0.0,
+        "body_rate": 0.0,
+        "action_smoothness": -99.04427337646484,
+        "cmd_rate": -20.315736770629883,
+        "terminal": 0.0
+      },
+      "reward_components_by_capture": {
+        "captured": {
+          "approach": 12.192529678344727,
+          "precision": 5.640444278717041,
+          "survival": 0.0,
+          "body_rate": 0.0,
+          "action_smoothness": -90.48909759521484,
+          "cmd_rate": -18.667959213256836,
+          "terminal": 0.0
+        },
+        "not_captured": {
+          "approach": 8.634696006774902,
+          "precision": 1.2612448930740356,
+          "survival": 0.0,
+          "body_rate": 0.0,
+          "action_smoothness": -112.83025360107422,
+          "cmd_rate": -22.970998764038086,
+          "terminal": 0.0
+        }
+      },
+      "behaviour": {
+        "features": [
+          "evader_speed",
+          "evader_altitude",
+          "evader_radius",
+          "evader_vz_abs",
+          "evader_accel",
+          "evader_lat_accel",
+          "evader_turn_rate",
+          "flee_cos",
+          "distance"
+        ],
+        "mean": [
+          1.3018207550048828,
+          1.15773344039917,
+          1.3461662530899048,
+          0.3924446702003479,
+          2.9599621295928955,
+          2.1769816875457764,
+          1.6131765842437744,
+          0.3869038224220276,
+          1.0174951553344727
+        ],
+        "std": [
+          0.6160510778427124,
+          0.28917378187179565,
+          0.329655259847641,
+          0.26492974162101746,
+          1.7640573978424072,
+          1.6239337921142578,
+          1.8754481077194214,
+          0.3799358904361725,
+          0.5221313834190369
+        ]
+      },
+      "behaviour_pursuer": {
+        "features": [
+          "evader_speed",
+          "evader_altitude",
+          "evader_radius",
+          "evader_vz_abs",
+          "evader_accel",
+          "evader_lat_accel",
+          "evader_turn_rate",
+          "flee_cos",
+          "distance"
+        ],
+        "mean": [
+          1.5458344221115112,
+          1.3276987075805664,
+          1.0970501899719238,
+          0.39242398738861084,
+          3.3413500785827637,
+          2.5005903244018555,
+          1.548813819885254,
+          -0.651397168636322,
+          1.0174951553344727
+        ],
+        "std": [
+          0.7002500295639038,
+          0.2648211121559143,
+          0.409961074590683,
+          0.31649520993232727,
+          1.7539417743682861,
+          1.715985894203186,
+          1.5852789878845215,
+          0.33474457263946533,
+          0.5221313834190369
+        ]
+      }
+    }
+  },
+  "eval": {
+    "cutoff_steps": 1500,
+    "steps_run": 2247,
+    "step_dt": 0.02,
+    "num_envs": 4096,
+    "switch": {
+      "first_id": "thesis-F33-v7-plain-s100/evader:s25",
+      "second_id": "thesis-F27-v4-hedge-acc-rls-s100/evader:s25",
+      "times_s": [
+        0.5,
+        1.0,
+        1.5,
+        2.0
+      ],
+      "group_id": "switch:plain_to_f27:randomized",
+      "seed": 401
+    },
+    "stochastic_agent": false,
+    "stochastic_opponents": false,
+    "episodes": 28770
+  }
+}
