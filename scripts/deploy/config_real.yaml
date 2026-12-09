@@ -4,21 +4,31 @@
 # Run with:  python pursuit_evasion_controller.py --config config_real_f14.yaml
 
 policy:
-  artifact_dir: artifacts/thesis_F23_rls_s100/pursuer   # estimator + RLS, obs 31
+  artifact_dir: artifacts/thesis_F36_est_rls_s200/pursuer   # estimator + RLS, obs 31
 
 opponent:
   mode: policy                 # policy | cf | scripted
-  artifact_dir: artifacts/thesis_F23_rls_s100/evader    # stage 25
+  artifact_dir: artifacts/thesis_F36_est_rls_s200/evader    # stage 25
   # Switching evaders (thesis F14/F15), e.g. F8 -> F10: artifact_dir: artifacts/thesis_F8_roncero_s0/evader and
   #   switch: {artifact_dir: artifacts/thesis_F10_nofix_s0/evader, after_s: 1.0}   (swap for F10 -> F8)
   switch: null
-  # For a one-drone run (SAFETY_PLAN stage b): mode: scripted, with scripted.virtual: true.
   scripted:
-    type: hover
-    virtual: false
+    type: apf               # hover | linear | circular | pure_pursuit | flee | apf
+    virtual: false             # true: no opponent drone; the agent chases a virtual point.
+    yaw_deg: 0.0               # Yaw of every setpoint (deg).
+    anchor: [0.5, 0.0, 1.0]    # Start / hover point [x, y, z] (m, mocap world); flee holds this z.
+    speed: 1.5                 # linear / flee speed, apf maximum speed (m/s).
+    direction: [1.0, 0.0, 0.0] # linear: world-frame travel direction (normalised at load).
+    radius: 1.0                # circular: orbit radius (m).
+    omega: 1.0                 # circular: angular rate (rad/s).
+    lookahead: 0.5             # flee / apf: setpoint lead time (s).
+    apf_influence: 3.0         # apf: repulsion from the agent within this distance (m; start separation 2 m).
+    apf_wall_margin: 1.0       # apf: repulsion from the walls within this distance (m).
+    apf_wall_gain: 2.0         # apf: wall repulsion strength relative to the agent's.
+    apf_vortex_gain: 1.0       # apf: sideways (counter-clockwise) share of the agent push; 0 = plain APF.
 
 arena:
-  origin: [0.0, 1.0, 0.0]      # Arena centre on the floor, in mocap world coordinates (check in Motive).
+  origin: [0.0, 0.0, 0.0]      # Arena centre on the floor, in mocap world coordinates (check in Motive).
   scripted_margin: 0.3
 
 episode:
@@ -35,18 +45,18 @@ flight:
   land_duration: 3.0
   firmware_thrust_base: null   # keep the firmware's value on the real drones (see config_pursuit_evasion.yaml)
   control_dt: 0.0
-  command_rate_lpf_tau: 0.03   # s; smooths the body-rate commands (CrazySim 2026-11-24: the only captures)
+  command_rate_lpf_tau: 0.05   # s; smooths the body-rate commands (CrazySim 2026-11-24: the only captures)
 
 logging:
   log_commands: true
   debug_obs: false             # true prints the estimator output (opp_acc/10(body))
   debug_period_s: 0.5
   publish_tf: true
-  csv_dir: logs/flights         # one CSV + JSON per flight (flight_log.py)
+  csv_dir: logs/f36-flights         # one CSV + JSON per flight (flight_log.py)
 
 pursuer:
   name: pursuer
-  uri: radio://0/80/2M/E7E7E7E701
+  uri: radio://0/100/2M/E7E7E7E702
   cache_dir: ./cache-pursuer
   control_dt: 0.02
   log_period_ms: 20
@@ -57,7 +67,7 @@ pursuer:
 
 evader:
   name: evader
-  uri: radio://1/40/2M/E7E7E7E702
+  uri: radio://1/80/2M/E7E7E7E701
   cache_dir: ./cache-evader
   control_dt: 0.02
   log_period_ms: 20
@@ -74,8 +84,8 @@ mocap:
   command_port: 1510
   data_port: 1511
   body_to_flu_quat_xyzw: [0.0, 0.0, -0.7071067811865476, 0.7071067811865476]
-  pursuer_rigid_body_id: 32
-  evader_rigid_body_id: 33
+  pursuer_rigid_body_id: 33
+  evader_rigid_body_id: 32
   mocap_send_rate_hz: 60.0
   world_frame: world
   orientation_align_time: 2.0
@@ -84,10 +94,12 @@ mocap:
 # (tilt > 60 deg or body rate > 720 deg/s -> motors off on that drone; speed > 6 m/s -> land).
 safety:
   enabled: true
+  max_tilt_deg: 90.0            # -> EMERGENCY
+  max_body_rate_deg: 800.0      # -> EMERGENCY
   strict_preflight: true        # no take-off without mocap alignment, estimator convergence, both drones in the arena
-  evader_geofence_margin: 0.3   # m past the arena walls / ceiling; the lab has about 0.1-0.2 m
-  pursuer_geofence_margin: 0.3  # m, same limit: the pursuer climbs toward the ceiling in most CrazySim runs
-  stop_lookahead_s: 0.3         # predicted position outside the fence -> HOLD
+  evader_geofence_margin: 0.2   # m past the arena walls / ceiling; the lab has about 0.1-0.2 m
+  pursuer_geofence_margin: 0.2  # m, same limit: the pursuer climbs toward the ceiling in most CrazySim runs
+  stop_lookahead_s: 0.1         # predicted position outside the fence -> HOLD
   min_separation: 0.0           # m; 0 = off, the capture stop at 0.10 m ends the run
   mocap_timeout: 0.5            # s without an accepted mocap frame for a drone -> HOLD
   mocap_land_after: 0.5         # s after the last accepted mocap frame for a drone -> LAND
