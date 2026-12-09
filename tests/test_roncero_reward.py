@@ -51,85 +51,6 @@ class RonceroRewardTest(unittest.TestCase):
         self.assertEqual([round(x, 6) for x in r.flatten().tolist()], [0.0025, round(0.0025 - 10, 6), round(0.0025 - 10, 6)])
 
 
-class AblationTest(unittest.TestCase):
-    """F9: one Roncero component at a time on the thesis outcome (rows: capture, own crash, opponent crash, timeout)."""
-
-    def _thesis(self, pursuer):
-        cap, own, opp, tmo = B(1, 0, 0, 0), B(0, 1, 0, 0), B(0, 0, 1, 0), B(0, 0, 0, 1)
-        term = cap | own | opp
-        trunc = tmo.clone()
-        win = cap if pursuer else tmo
-        loss = (own | tmo) if pursuer else (cap | own)
-        return 100.0 * (win.float() - (loss & ~win).float()), term, trunc, tmo, cap
-
-    def test_all_off_is_identity(self):
-        t, te, tr, tmo, cap = self._thesis(True)
-        t2, te2, tr2 = rr.ablate(t, te, tr, tmo, cap, F(0.5, 1, 1, 1), 100.0, True)
-        self.assertTrue(torch.equal(t, t2) and torch.equal(te, te2) and torch.equal(tr, tr2))
-
-    def test_no_timeout(self):
-        for pursuer, expect in ((True, [100, -100, 0, 0]), (False, [-100, -100, 0, 0])):
-            t, te, tr, tmo, cap = self._thesis(pursuer)
-            t2, te2, tr2 = rr.ablate(t, te, tr, tmo, cap, F(1, 1, 1, 1), 100.0, pursuer, no_timeout=True)
-            self.assertEqual(t2.flatten().tolist(), expect)
-            self.assertTrue(torch.equal(te, te2) and torch.equal(tr, tr2))
-
-    def test_no_timeout_evader_only(self):
-        # thesis v2d: the evader's timeout bonus becomes 0, the pursuer keeps its -100 timeout (rows as _thesis)
-        for pursuer, expect in ((True, [100, -100, 0, -100]), (False, [-100, -100, 0, 0])):
-            t, te, tr, tmo, cap = self._thesis(pursuer)
-            t2, te2, tr2 = rr.ablate(t, te, tr, tmo, cap, F(1, 1, 1, 1), 100.0, pursuer, no_timeout_evader=True)
-            self.assertEqual(t2.flatten().tolist(), expect)
-            self.assertTrue(torch.equal(te, te2) and torch.equal(tr, tr2))
-
-    def test_closing_discount_pursuer_only(self):
-        t, te, tr, tmo, cap = self._thesis(True)
-        t2, _, _ = rr.ablate(t, te, tr, tmo, cap, F(0.25, 1, 1, 1), 100.0, True, closing_discount=True)
-        self.assertEqual(t2.flatten().tolist(), [25.0, -100.0, 0.0, -100.0])
-        t, te, tr, tmo, cap = self._thesis(False)
-        t3, _, _ = rr.ablate(t, te, tr, tmo, cap, F(0.25, 1, 1, 1), 100.0, False, closing_discount=True)
-        self.assertTrue(torch.equal(t, t3))                                 # the evader's -W is not scaled
-
-    def test_truncate_failures(self):
-        t, te, tr, tmo, cap = self._thesis(False)
-        t2, te2, tr2 = rr.ablate(t, te, tr, tmo, cap, F(1, 1, 1, 1), 100.0, False, truncate_failures=True)
-        self.assertTrue(torch.equal(t, t2))                                 # rewards unchanged
-        self.assertEqual(te2.flatten().tolist(), [True, False, False, False])
-        self.assertEqual(tr2.flatten().tolist(), [False, True, True, True])
-
-    def test_v3_pursuer_oob_is_a_truncation_with_failure_reward(self):
-        terminal = F(-100.0, 100.0, -100.0)
-        terminated = B(1, 1, 0)
-        truncated = B(0, 0, 1)
-        timeout = B(0, 0, 0)
-        captured = B(0, 1, 0)
-        pursuer_oob = B(1, 0, 0)
-        t2, te2, tr2 = rr.ablate(
-            terminal, terminated, truncated, timeout, captured, F(1, 1, 1), 100.0, True,
-            no_timeout=True, truncate_failures=True, truncate_pursuer_oob=True,
-            pursuer_oob=pursuer_oob)
-        self.assertEqual(t2.flatten().tolist(), [-100.0, 100.0, -100.0])
-        self.assertEqual(te2.flatten().tolist(), [False, True, False])
-        self.assertEqual(tr2.flatten().tolist(), [True, False, True])
-
-    def test_v6a_own_oob_is_neutral(self):
-        # rows: own OOB (-100 -> 0), capture on the same step (kept), own crash (kept), opponent OOB (0, unchanged)
-        terminal, captured, own_oob = F(-100.0, 100.0, -100.0, 0.0), B(0, 1, 0, 0), B(1, 1, 0, 0)
-        te, tr, tmo = B(0, 1, 0, 0), B(1, 0, 1, 1), B(0, 0, 0, 0)
-        for pursuer in (True, False):
-            t2, te2, tr2 = rr.ablate(terminal, te, tr, tmo, captured, F(1, 1, 1, 1), 100.0, pursuer,
-                                     oob_neutral=True, own_oob=own_oob)
-            self.assertEqual(t2.flatten().tolist(), [0.0, 100.0, -100.0, 0.0])
-            self.assertTrue(torch.equal(te, te2) and torch.equal(tr, tr2))
-        with self.assertRaisesRegex(ValueError, "own_oob is required"):
-            rr.ablate(terminal, te, tr, tmo, captured, F(1, 1, 1, 1), 100.0, True, oob_neutral=True)
-
-    def test_v3_pursuer_oob_requires_event_mask(self):
-        with self.assertRaisesRegex(ValueError, "pursuer_oob is required"):
-            rr.ablate(F(-100.0), B(1), B(0), B(0), B(0), F(1), 100.0, True,
-                      truncate_pursuer_oob=True)
-
-
 class GaeTruncationTest(unittest.TestCase):
 
     def test_default_unchanged_and_truncation_cuts_recursion_only(self):
@@ -171,21 +92,6 @@ class GaeTruncationTest(unittest.TestCase):
     def test_ppo_config_flag_default_on(self):
         from omni_drones.learning.ppo.ppo import PPOConfig
         self.assertTrue(PPOConfig().gae_cut_at_truncation)        # default since 2026-11-11
-
-    def test_legacy_experiments_pin_the_old_gae(self):
-        import sys
-        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts/experiments/thesis"))
-        import common
-        old = common.LEGACY_GAE
-        try:
-            common.LEGACY_GAE = False
-            self.assertEqual(common.gae_pin(["a=1"]), ["a=1"])                 # new experiments: PPO default
-            common.LEGACY_GAE = True
-            self.assertEqual(common.gae_pin(["a=1"]), ["a=1", "algo.gae_cut_at_truncation=false"])
-            keep = ["algo.gae_cut_at_truncation=true"]                         # an explicit setting wins
-            self.assertEqual(common.gae_pin(keep), keep)
-        finally:
-            common.LEGACY_GAE = old
 
 
 if __name__ == "__main__":

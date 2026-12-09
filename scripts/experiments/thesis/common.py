@@ -27,7 +27,6 @@ CAMPAIGNS = {
 
 # One env step = sim.dt (0.01) x substeps (2).
 STEP_DT = 0.02
-MAX_EPISODE_STEPS = 1500
 EVAL_CUTOFF = 1500        # count every episode that starts in the first 30 s of the eval rollout
 
 
@@ -216,19 +215,6 @@ def _acquire_lock(lock: str) -> bool:
     return True
 
 
-# GAE truncation fix (PPOConfig.gae_cut_at_truncation): on by default since 2026-11-11. Experiments registered before
-# then run with it off unless their overrides set it (run.py sets LEGACY_GAE), so re-runs and resumes reproduce them.
-LEGACY_GAE = False
-_GAE_KEY = "algo.gae_cut_at_truncation"
-
-
-def gae_pin(overrides: List[str]) -> List[str]:
-    """`overrides` plus the pre-2026-11-11 GAE setting for legacy experiments, unless they set it themselves."""
-    if LEGACY_GAE and not any(o.startswith(_GAE_KEY + "=") for o in overrides):
-        return list(overrides) + [f"{_GAE_KEY}=false"]
-    return list(overrides)
-
-
 def train(ckpt: str, opponents: List[dict], frames: int, role: str = "pursuer", probs: Optional[Dict[str, float]] = None,
           init_policy: Optional[str] = None, num_envs: int = 4096, seed: int = 0,
           extra: Optional[List[str]] = None, task_config: str = "PursuitEvasion") -> Optional[str]:
@@ -259,12 +245,94 @@ def _train(ckpt, opponents, frames, role, probs, init_policy, num_envs, seed, ex
         f"stage_out={base}_out.json"]
     if init_policy:
         args.append(f"init_policy={init_policy}")
-    args = gae_pin(args + list(extra or []))
+    args = args + list(extra or [])
     rc = run_stage(args, base + "_log.txt")
     if rc != 0 or not os.path.isfile(ckpt):
         print(f"[train FAILED rc={rc}] {ckpt}", flush=True)
         return None
     return ckpt
+
+
+# ---- Self-play campaigns. Rules: thesis V7 = task PursuitEvasion, Roncero's = PursuitEvasionRoncero (same arena).
+THESIS_TASK, RONCERO_TASK = "PursuitEvasion", "PursuitEvasionRoncero"
+STAGES, FRAMES_PER_STAGE, FINAL_PURSUER_STAGE = 26, 50_000_000, 24
+CAMPAIGN = {   # Hedge on both roles, warm start, scripted bootstrap (uniform_mix only affects the default sampler)
+    "start_role": "pursuer", "warm_start": "true", "uniform_mix": 1.0, "wandb_mode": "online",
+    "pursuer_sampler": "hedge", "evader_sampler": "hedge",
+    "seed_heuristics.pursuer": "[pure_pursuit,apf]", "seed_heuristics.evader": "[hover,circular,flee,weave]",
+}
+
+
+def campaign_done(name: str) -> str:
+    return os.path.join(SELFPLAY_OUT, name, "DONE")
+
+
+def run_campaign(name: str, task: str, seed: int, stages: int = STAGES, role_overrides: Optional[dict] = None,
+                 smoke_stages: Optional[int] = None) -> None:
+    """Run (or resume) one self-play campaign while holding one Isaac slot. Skips finished campaigns and campaigns
+    another lane is running. smoke_stages: tiny version that must produce RL policies of both roles."""
+    done = campaign_done(name)
+    if os.path.isfile(done):
+        return
+    lock = done + ".lock"
+    if not _acquire_lock(lock):
+        log_progress(f"[skip: campaign {name} run by another lane]")
+        return
+    try:
+        cfg = dict(CAMPAIGN, run_name=name, task=task, seed=seed, n_stages=stages, max_total_stages=stages,
+                   frames_per_stage=FRAMES_PER_STAGE)
+        if smoke_stages:
+            cfg.update(n_stages=smoke_stages, max_total_stages=smoke_stages, frames_per_stage=2_000_000, num_envs=256,
+                       wandb_mode="disabled")
+        cli = [f"{k}={v}" for k, v in cfg.items()]
+        cli.append(f"task_overrides=[algo.gae_cut_at_truncation=true,wandb.group={name}]")
+        cli.append("eval_extra_overrides=[eval_cutoff_steps=1500]")   # behaviour stats + multi-episode estimator
+        for role, ov in (role_overrides or {}).items():
+            cli.append(f"role_task_overrides.{role}=[" + ",".join(ov) + "]")
+        os.makedirs(SELFPLAY_OUT, exist_ok=True)
+        slot = _acquire_isaac_slot()     # the campaign runs one Isaac worker at a time: hold one slot throughout
+        try:
+            log_progress(f"campaign {name} start: {' '.join(cli)}")
+            with open(os.path.join(SELFPLAY_OUT, name + "_log.txt"), "a") as f:
+                rc = subprocess.run([PYTHON, os.path.join(REPO, "scripts/selfplay/train_selfplay.py")] + cli,
+                                    cwd=os.path.join(REPO, "scripts/selfplay"), stdout=f, stderr=subprocess.STDOUT,
+                                    env=_clean_env()).returncode
+        finally:
+            if os.path.isfile(slot):
+                os.remove(slot)
+        log_progress(f"campaign {name} exit {rc}")
+        if rc != 0:
+            if smoke_stages:
+                raise RuntimeError(f"smoke campaign {name}: exit {rc}")
+            return
+        if smoke_stages:
+            CAMPAIGNS[name] = name
+            n = (len(rl_policies(name, "pursuer")), len(rl_policies(name, "evader")))
+            if min(n) < 1:
+                raise RuntimeError(f"smoke campaign {name}: expected RL policies of both roles, got {n}")
+        open(done, "w").close()
+    finally:
+        if os.path.isfile(lock):
+            os.remove(lock)
+
+
+def wait_campaign(name: str) -> None:
+    """Block until another lane finishes `name`; raise if it is neither finished nor running."""
+    done = campaign_done(name)
+    while not os.path.isfile(done):
+        if not os.path.isfile(done + ".lock"):
+            raise RuntimeError(f"campaign {name} is neither finished nor running")
+        time.sleep(60)
+
+
+def estimator_overrides(model_path: str, forgetting: float, delta: float, freeze: bool) -> Dict[str, List[str]]:
+    """Role overrides for a pursuer with the learned acceleration estimator (H = history = 10, reset each episode).
+    freeze: readout fixed at the trained mean head (no RLS update). Frozen pursuer opponents get the same adapter."""
+    adapter = ["task.adapt.kind=nf", "task.adapt.target=dvel", "task.adapt.history=10", "task.adapt.horizon=10",
+               f"task.adapt.model_path={model_path}", f"task.adapt.forgetting={forgetting}",
+               f"task.adapt.delta={delta}", "task.adapt.p_max_ratio=1.0", "task.adapt.reset_on_episode=true",
+               f"task.adapt.freeze={str(freeze).lower()}"]
+    return {"pursuer": ["task.adapt.enabled=true"] + adapter, "evader": ["task.adapt.opp_side=true"] + adapter}
 
 
 def save_json(path: str, obj) -> None:

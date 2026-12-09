@@ -32,7 +32,7 @@ BEHAVIOUR_FEATURES = (
 EPISODE_STATS = (
     "capture", "crash", "opp_crash", "out_of_bounds", "opp_out_of_bounds", "timeout",
     "episode_len", "min_distance", "motor_effort",
-    "sum_reward_approach", "sum_reward_precision", "sum_reward_distance", "sum_reward_survival", "sum_reward_boundary",
+    "sum_reward_approach", "sum_reward_precision", "sum_reward_survival",
     "sum_reward_body_rate", "sum_reward_action_smoothness", "sum_reward_cmd_rate", "sum_reward_terminal",
     "payoff_return_pursuer", "payoff_return_evader",     # thesis F16 (task.payoff_returns), copied when present
 )

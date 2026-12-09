@@ -530,10 +530,8 @@ def main(cfg):
 
     mode = str(cfg.mode).lower()
     if mode == "train" and cfg.get("reward_diagnostics_dir", None):
-        if (base_env.reward_mode != "thesis" or base_env.shaping_gamma is not None
-                or not base_env.pursuer_bounds_penalty or not base_env.abl_no_timeout
-                or base_env.abl_closing_discount):
-            raise ValueError("Per-step reward diagnostics currently require the V3 reward rules")
+        if base_env.reward_mode != "thesis":
+            raise ValueError("Per-step reward diagnostics require the thesis (V7) reward rules")
         from omni_drones.utils.reward_diagnostics import RewardDiagnostics
         base_env.reward_diagnostics = RewardDiagnostics({
             "role": base_env.role, "seed": int(cfg.seed), "stage": int(cfg.stage),

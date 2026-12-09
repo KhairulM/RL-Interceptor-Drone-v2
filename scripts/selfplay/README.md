@@ -124,36 +124,29 @@ stds are configured under `observation.noise` (defaults matched to Intercept).
 `[wx, wy, wz, T]` — desired body rates + normalized collective thrust, tracked by
 the PID rate controller.
 
-### Reward (asymmetric dense terms, symmetric terminal)
+### Reward and endings (thesis rule V7; Roncero's rules)
 
-Terminal outcomes use a single magnitude `W = reward_terminal_weight`:
+Two rule sets exist, both in the same arena (4 m × 4 m, `z ∈ [0.1, 2.2]` m) and with a 15 s limit (750 steps):
+**V7**, the thesis rule (`task=PursuitEvasion`, `reward_mode: thesis`), and **Roncero's rules**
+(`task=PursuitEvasionRoncero`, `reward_mode: roncero`, Sanchez Roncero et al. 2026 Eqs. (8)-(11),
+`omni_drones/envs/single/roncero_reward.py`). Run both with `algo.gae_cut_at_truncation=true`. The rest of this
+section describes V7.
 
-* **Full win (+W):** pursuer → capture; evader → survived to the timeout.
-* **Full loss (−W):** the agent's **own** crash to the ground
-  (`z < minimum_altitude`) / NaN position, (evader only) its departure through
-  a wall or ceiling, and (pursuer only) the timeout.
-* **Neutral (0):** the opponent crashing ends the episode without terminal
-  reward for the agent. An evader leaving the arena is also neutral for the
-  pursuer; the pursuer may leave and re-enter freely.
+**Endings.** A capture is the only terminal ending. Every other ending is a truncation, so the value target
+bootstraps: either drone crashing (`z < minimum_altitude` or a NaN position), either drone leaving through a wall
+or the ceiling, and the time limit. Terminal rewards use one magnitude, `W = reward_terminal_weight`:
 
 | outcome | pursuer | evader |
 |---|:--:|:--:|
-| capture | **+W** | −W |
-| timeout (evader survived) | −W | **+W** |
-| pursuer crashes | −W | 0 |
-| evader crashes | 0 | −W |
-| evader leaves arena | 0 | −W |
-| pursuer leaves arena | 0 (episode continues) | 0 (episode continues) |
+| capture (terminal) | **+W** | −W |
+| time limit | 0 | 0 |
+| pursuer crashes or leaves the arena | −W | 0 |
+| evader crashes or leaves the arena | 0 | −W |
 
-A capture takes precedence over a simultaneous loss. Every terminal reward is
-therefore one of `{−W, 0, +W}`.
+A capture takes precedence over a simultaneous loss.
 
-Dense terms: the pursuer gets `approach` (distance-closing) + `precision`
-(potential `exp(-k·d)`) and, when `use_distance` is set, a per-step distance
-penalty (`reward_distance_weight · distance`); the evader gets a per-step
-survival reward (`reward_step`, default `0.1`) and an evader-only `bounds`
-penalty that ramps up within `bounds_margin` of a wall. The pursuer has no bounds
-penalty. Both get
+Dense terms: the pursuer gets `approach` (`w · (d_prev − d)`) and `precision` (`w · (exp(−k·d) − exp(−k·d_prev))`).
+The evader gets a per-step survival reward (`reward_step`, `1.25` in V7). Both get
 **three complementary smoothness penalties**:
 
 | penalty | on what | why it alone is not enough |
@@ -169,20 +162,17 @@ In the current task config, `reward_body_rate_weight` is `0.0` (disabled), while
 
 Weights: `reward_approach_weight`, `reward_precision_weight`/`_scale`,
 `reward_step`, `reward_body_rate_weight`, `reward_action_smoothness_weight`,
-`reward_cmd_rate_weight`, `use_distance`/`reward_distance_weight`,
-`reward_bounds_weight`, `bounds_margin`, `reward_terminal_weight`.
+`reward_cmd_rate_weight`, `reward_terminal_weight`.
 
 ### Arena, capture, termination
 
 - Confined box (env-local): `arena.half_xy`, `arena.z_min`, `arena.z_max`
-  (default 4 m × 4 m, `z ∈ [0.1, 3.0]` m). Drawn as a boundary box when not
+  (4 m × 4 m, `z ∈ [0.1, 2.2]` m). Drawn as a boundary box when not
   headless (`arena.visualize: true`). Spawns are at least
   `min_spawn_separation` (default 1 m) apart.
 - Capture when inter-drone distance ≤ the **curriculum capture radius**.
-- Terminate on capture, either drone crashing to the ground or having a NaN
-  position, or the evader leaving through a wall/ceiling. The pursuer may leave
-  without terminating the episode. Truncate at `env.max_episode_length` (default
-  1500 steps): a surviving evader wins and the pursuer loses.
+- Episode endings and their rewards: see the reward section above. The time limit is `env.max_episode_length`
+  (750 steps = 15 s); an evader that survives it is counted as the evader's win (`timeout`), with reward 0.
 
 ### Capture-radius curriculum
 
@@ -568,7 +558,7 @@ pool that existed when it was added.
 `timeout`, `time_to_capture`, `motor_effort`, `crash`,
 `opp_crash`, `out_of_bounds`, `opp_out_of_bounds`, `capture_radius`, and the
 per-term reward components (`reward_approach`, `reward_precision`,
-`reward_distance`, `reward_body_rate`, `reward_action_smoothness`,
+`reward_body_rate`, `reward_action_smoothness`,
 `reward_cmd_rate`, `reward_survival`, `reward_terminal`), plus `esn_pred_err`
 when ESN is enabled. `reward_survival` is the evader's per-step `reward_step`
 bonus (zero when training the pursuer).
@@ -578,8 +568,7 @@ and `timeout` (episode reached the time limit with no other terminal event) is
 the evader win rate. They do not sum to 1, because crashes and evader arena
 exits end episodes with neither. `crash` / `out_of_bounds` are always the
 **training agent's**; the opponent's are under `opp_crash` /
-`opp_out_of_bounds`. The evader's out-of-bounds flag ends the episode; the
-pursuer's only records that it left the arena at some point. The matchup
+`opp_out_of_bounds`. Either drone's out-of-bounds flag ends the episode (as a truncation). The matchup
 database's `win_rate` is the pursuer's decisive-outcome win rate
 (`capture / (capture + timeout + pursuer crash)`); `capture_rate` keeps the
 mean of `capture` over all episodes.

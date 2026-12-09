@@ -48,7 +48,7 @@ from omni_drones.controllers import ControllerBase
 from omni_drones.controllers.apf_controller import APFController
 from omni_drones.controllers.intercept_baseline_common import GeometricCTBR
 from omni_drones.envs.isaac_env import AgentSpec, IsaacEnv
-from omni_drones.envs.single import roncero_reward, shaping
+from omni_drones.envs.single import roncero_reward
 from omni_drones.robots.drone import MultirotorBase
 from omni_drones.utils.selfplay.opponents import FrozenPolicyBank
 from omni_drones.utils.torch import (
@@ -111,9 +111,6 @@ class PursuitEvasion(IsaacEnv):
         self.reward_approach_weight = float(task_cfg.get("reward_approach_weight", 10.0))
         self.reward_precision_weight = float(task_cfg.get("reward_precision_weight", 10.0))
         self.reward_precision_scale = float(task_cfg.get("reward_precision_scale", 5.0))
-        # Thesis v2 (2026-11-11): gamma for potential-based shaping (shaping.py); None = plain differences.
-        _g = task_cfg.get("shaping_gamma", None)
-        self.shaping_gamma = None if _g is None else float(_g)
         self.reward_body_rate_weight = float(task_cfg.get("reward_body_rate_weight", 0.0005))
         # Penalty on the step-to-step action jerk (norm of the CTBR action delta).
         # Directly discourages the bang-bang command oscillation that tumbles the
@@ -135,16 +132,10 @@ class PursuitEvasion(IsaacEnv):
         # timeout), so no ending is a cheap escape from another.
         self.reward_terminal_weight = float(task_cfg.get(
             "reward_terminal_weight", task_cfg.get("reward_capture_weight", 100.0)))
-        self.reward_bounds_weight = float(task_cfg.get("reward_bounds_weight", 1.0))
-        self.pursuer_bounds_penalty = bool(task_cfg.get("pursuer_bounds_penalty", False))
-        # Pursuer-only floor penalty: the evader's floor term (same ramp over bounds_margin), no walls or ceiling.
-        # 0 = off (default), so runs without it are unchanged.
-        self.reward_floor_weight = float(task_cfg.get("reward_floor_weight", 0.0))
-        self.bounds_margin = float(task_cfg.get("bounds_margin", 1.0))
         self.reward_step = float(task_cfg.get("reward_step", 0.005))
         self.reward_diagnostics = None
-        # Thesis F8: "roncero" = Sanchez Roncero et al. 2026 Eqs. (8)-(11) and endings (roncero_reward.py) instead of
-        # the thesis rewards / endings above. Default "thesis": unchanged.
+        # "thesis" = the thesis rule V7 (endings in _compute_state_and_obs); "roncero" = Sanchez Roncero et al. 2026
+        # Eqs. (8)-(11) and endings (roncero_reward.py) instead of the V7 rewards / endings.
         self.reward_mode = str(task_cfg.get("reward_mode", "thesis"))
         assert self.reward_mode in ("thesis", "roncero"), self.reward_mode
         self.roncero_k = dict(roncero_reward.DEFAULTS, **dict(task_cfg.get("roncero", {}) or {}))
@@ -154,20 +145,6 @@ class PursuitEvasion(IsaacEnv):
         self.payoff_gamma = float(task_cfg.get("payoff_gamma", 0.99))
         if self.payoff_returns and self.reward_mode != "roncero":
             raise ValueError("payoff_returns needs reward_mode=roncero")
-        # Thesis F9: single Roncero components on top of the thesis rules (roncero_reward.ablate); all off by default.
-        abl = dict(task_cfg.get("ablation", {}) or {})
-        self.abl_no_timeout = bool(abl.get("no_timeout", False))
-        self.abl_no_timeout_evader = bool(abl.get("no_timeout_evader", False))   # thesis v2d: evader bonus only
-        self.abl_closing_discount = bool(abl.get("closing_discount", False))
-        self.abl_truncate_failures = bool(abl.get("truncate_failures", False))
-        self.abl_truncate_pursuer_oob = bool(abl.get("truncate_pursuer_oob", False))
-        self.abl_oob_neutral = bool(abl.get("oob_neutral", False))   # thesis v6a: own arena exit gives 0, not -W
-        # Dense per-step distance penalty (pursuer only; matches Intercept's
-        # _reward_distance_to_evader = reward_distance_weight * distance). With a
-        # negative weight it penalizes being far from the evader. Disabled by
-        # default via use_distance.
-        self.use_distance = bool(task_cfg.get("use_distance", False))
-        self.reward_distance_weight = float(task_cfg.get("reward_distance_weight", -0.1))
 
         self.obs_cfg = task_cfg.get("observation", {})
         # Agent only: drop the opponent's relative velocity from the observation (thesis A3, positions-only).
@@ -689,9 +666,7 @@ class PursuitEvasion(IsaacEnv):
             "sum_regularisation": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_approach": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_precision": UnboundedContinuous(torch.Size([1]), device=self.device),
-            "sum_reward_distance": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_survival": UnboundedContinuous(torch.Size([1]), device=self.device),
-            "sum_reward_boundary": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_body_rate": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_action_smoothness": UnboundedContinuous(torch.Size([1]), device=self.device),
             "sum_reward_cmd_rate": UnboundedContinuous(torch.Size([1]), device=self.device),
@@ -710,7 +685,6 @@ class PursuitEvasion(IsaacEnv):
             "capture_radius": UnboundedContinuous(torch.Size([1]), device=self.device),
             "reward_approach": UnboundedContinuous(torch.Size([1]), device=self.device),
             "reward_precision": UnboundedContinuous(torch.Size([1]), device=self.device),
-            "reward_distance": UnboundedContinuous(torch.Size([1]), device=self.device),
             "reward_body_rate": UnboundedContinuous(torch.Size([1]), device=self.device),
             "reward_action_smoothness": UnboundedContinuous(torch.Size([1]), device=self.device),
             "reward_cmd_rate": UnboundedContinuous(torch.Size([1]), device=self.device),
@@ -1360,39 +1334,22 @@ class PursuitEvasion(IsaacEnv):
             self.stats["reward_terminal"][:] = self._terminal_reward
             self.stats["timeout"][:] = torch.maximum(self.stats["timeout"], self._timeout.float())
             return self._finish_state(obs, state)
-        # Only the evader is confined to the arena by default; v3 also ends on pursuer OOB.
-        evader_oob = self._agent_oob if self.role == EVADER else self._opp_oob
-        pursuer_oob = self._agent_oob if self.role == PURSUER else self._opp_oob
-        self._terminated = (
-            self._captured | self._agent_crash | self._opp_crash | evader_oob)
-        if self.abl_truncate_pursuer_oob:
-            self._terminated |= pursuer_oob
-        self._timeout = self._truncated & ~self._terminated
+        # V7: capture is the only terminal ending; any crash or arena exit (either drone) and the time limit are
+        # truncations. Own crash / exit -W, capture +-W, the opponent's crash / exit and the time limit 0.
+        ended = self._captured | self._agent_crash | self._opp_crash | self._agent_oob | self._opp_oob
+        self._timeout = self._truncated & ~ended
         if self.role == PURSUER:
             win = self._captured                      # only an actual capture wins
-            loss = self._agent_crash | self._timeout  # crashed, or ran out of time
-            if self.abl_truncate_pursuer_oob:
-                loss = loss | self._agent_oob
+            loss = self._agent_crash | self._timeout | self._agent_oob
         else:
             win = self._timeout                       # survived the full episode
             loss = self._captured | self._agent_crash | self._agent_oob
         self._win = win
         self._loss = loss & ~win
-        # The opponent crashing or (evader) leaving the arena is neutral for the agent.
-        self._terminal_reward = self.reward_terminal_weight * (
-            self._win.float() - self._loss.float())
-        if (self.abl_no_timeout or self.abl_closing_discount or self.abl_truncate_failures
-                or self.abl_no_timeout_evader or self.abl_truncate_pursuer_oob or self.abl_oob_neutral):
-            pursuer = self.role == PURSUER
-            pd, ed = (self.agent_drone, self.opp_drone) if pursuer else (self.opp_drone, self.agent_drone)
-            v_close = roncero_reward.closing_speed(pd.pos[:, 0], pd.vel_w[:, 0, :3], ed.pos[:, 0], ed.vel_w[:, 0, :3])
-            beta = torch.exp(-self.roncero_k["alpha_close"] * torch.relu(v_close - self.roncero_k["v_safe"]))
-            self._terminal_reward, self._terminated, self._truncated = roncero_reward.ablate(
-                self._terminal_reward, self._terminated, self._truncated, self._timeout, self._captured, beta,
-                self.reward_terminal_weight, pursuer, self.abl_no_timeout, self.abl_closing_discount,
-                self.abl_truncate_failures,
-                self.abl_no_timeout_evader, self.abl_truncate_pursuer_oob, pursuer_oob,
-                self.abl_oob_neutral, self._agent_oob & ~self._agent_crash)
+        terminal = self.reward_terminal_weight * (self._win.float() - self._loss.float())
+        self._terminal_reward = torch.where(self._timeout, torch.zeros_like(terminal), terminal)
+        self._truncated = self._truncated | (ended & ~self._captured)
+        self._terminated = self._captured.clone()
         self.stats["reward_terminal"][:] = self._terminal_reward
         self.stats["timeout"][:] = torch.maximum(
             self.stats["timeout"], self._timeout.float())
@@ -1417,17 +1374,15 @@ class PursuitEvasion(IsaacEnv):
         }, self.batch_size)
 
     def _compute_reward_and_done(self):
-        agent_pos = self.agent_drone.pos
         agent_vel_b = self.agent_drone.vel_b
 
         # distance and capture were computed in _compute_state_and_obs.
         distance = self._distance
         previous_distance = self.prev_distance
         delta = previous_distance - distance
-        # Approach + precision potential (shaping.py; gamma None = the original plain differences).
-        approach_shaping, precision = shaping.shaping(
-            self.prev_distance, distance, self.reward_approach_weight, self.reward_precision_weight,
-            self.reward_precision_scale, self.shaping_gamma, self._terminated)
+        # Approach and precision shaping: plain differences of -w_app d and w_prec exp(-scale d).
+        approach_shaping, precision = self._shaping(previous_distance, distance, self.reward_approach_weight,
+                                                    self.reward_precision_weight)
         first_step = (self.progress_buf == 0).reshape(self.num_envs, 1).float()
         precision = precision * (1.0 - first_step)
         self.prev_distance = distance.detach().clone()
@@ -1452,16 +1407,6 @@ class PursuitEvasion(IsaacEnv):
         terminated = self._terminated
         done_mask = terminated | truncated
         terminal = self._terminal_reward
-
-        # Dense inward push so the boundary is learned before it is hit.
-        if self.role == EVADER:
-            bounds_pen = self.reward_bounds_weight * self._bounds_proximity(agent_pos)
-        elif self.pursuer_bounds_penalty:
-            bounds_pen = self.reward_bounds_weight * self._bounds_proximity(agent_pos)
-        elif self.reward_floor_weight > 0:
-            bounds_pen = self.reward_floor_weight * self._floor_proximity(agent_pos)
-        else:
-            bounds_pen = torch.zeros(self.num_envs, 1, device=self.device)
 
         zero = torch.zeros_like(body_rate_pen)
         if self.reward_mode == "roncero":
@@ -1497,17 +1442,9 @@ class PursuitEvasion(IsaacEnv):
                 "truncated": truncated,
             }, self.batch_size)
 
-        # Optional dense distance penalty (pursuer shaping; see __init__).
-        if self.role == PURSUER and self.use_distance:
-            reward_distance = self._reward_distance(distance)
-        else:
-            reward_distance = torch.zeros(self.num_envs, 1, device=self.device)
-
         self.stats["sum_reward_approach"] += approach_shaping if self.role == PURSUER else zero
         self.stats["sum_reward_precision"] += precision if self.role == PURSUER else zero
-        self.stats["sum_reward_distance"] += reward_distance
         self.stats["sum_reward_survival"] += self.reward_step if self.role == EVADER else zero
-        self.stats["sum_reward_boundary"] -= bounds_pen
         self.stats["sum_reward_body_rate"] -= body_rate_pen
         self.stats["sum_reward_action_smoothness"] -= smoothness_pen
         self.stats["sum_reward_cmd_rate"] -= cmd_rate_pen
@@ -1515,20 +1452,19 @@ class PursuitEvasion(IsaacEnv):
 
         if self.role == PURSUER:
             approach = approach_shaping
-            reward = (approach + precision + reward_distance - body_rate_pen
-                      - smoothness_pen - cmd_rate_pen - bounds_pen + terminal)
+            reward = (approach + precision - body_rate_pen
+                      - smoothness_pen - cmd_rate_pen + terminal)
             self.stats["reward_approach"].lerp_(approach, 1 - self.alpha)
             self.stats["reward_precision"].lerp_(precision, 1 - self.alpha)
             self.stats["reward_survival"].lerp_(torch.zeros_like(reward), 1 - self.alpha)
         else:
             survival = torch.full_like(body_rate_pen, self.reward_step)
             reward = (survival - body_rate_pen - smoothness_pen
-                      - cmd_rate_pen - bounds_pen + terminal)
+                      - cmd_rate_pen + terminal)
             self.stats["reward_approach"].lerp_(torch.zeros_like(reward), 1 - self.alpha)
             self.stats["reward_precision"].lerp_(torch.zeros_like(reward), 1 - self.alpha)
             self.stats["reward_survival"].lerp_(survival, 1 - self.alpha)
 
-        self.stats["reward_distance"].lerp_(reward_distance, 1 - self.alpha)
         self.stats["reward_body_rate"].lerp_(-body_rate_pen, 1 - self.alpha)
         self.stats["reward_action_smoothness"].lerp_(-smoothness_pen, 1 - self.alpha)
         self.stats["reward_cmd_rate"].lerp_(-cmd_rate_pen, 1 - self.alpha)
@@ -1540,18 +1476,14 @@ class PursuitEvasion(IsaacEnv):
         self.stats["capture_radius"][:] = self.active_capture_radius
 
         if self.reward_diagnostics is not None:
-            raw_approach, raw_precision = shaping.shaping(
-                previous_distance, distance, 1.0, 1.0,
-                self.reward_precision_scale, self.shaping_gamma, self._terminated)
+            raw_approach, raw_precision = self._shaping(previous_distance, distance, 1.0, 1.0)
             raw_precision *= 1.0 - first_step
             event = self._win.float() - self._loss.float()
             event = torch.where(self._timeout, torch.zeros_like(event), event)
             raw = {
                 "approach": raw_approach if self.role == PURSUER else zero,
                 "precision": raw_precision if self.role == PURSUER else zero,
-                "distance": distance if self.role == PURSUER else zero,
                 "survival": torch.ones_like(zero) if self.role == EVADER else zero,
-                "boundary": -self._bounds_proximity(agent_pos),
                 "body_rate": -torch.norm(body_rate, dim=-1),
                 "action_smoothness": -self.action_error_order1,
                 "cmd_rate": -torch.norm(cmd_rate, dim=-1, keepdim=True),
@@ -1560,9 +1492,8 @@ class PursuitEvasion(IsaacEnv):
             weighted = {
                 "approach": approach_shaping if self.role == PURSUER else zero,
                 "precision": precision if self.role == PURSUER else zero,
-                "distance": reward_distance,
                 "survival": torch.full_like(zero, self.reward_step) if self.role == EVADER else zero,
-                "boundary": -bounds_pen, "body_rate": -body_rate_pen,
+                "body_rate": -body_rate_pen,
                 "action_smoothness": -smoothness_pen, "cmd_rate": -cmd_rate_pen,
                 "terminal": terminal,
             }
@@ -1583,13 +1514,10 @@ class PursuitEvasion(IsaacEnv):
             "truncated": truncated,
         }, self.batch_size)
 
-    def _reward_distance(self, distance: torch.Tensor) -> torch.Tensor:
-        """Negative reward scaled by distance to the opponent (pursuer shaping).
-
-        Mirrors Intercept._reward_distance_to_evader: reward_distance_weight is
-        negative, so being far from the evader is penalized.
-        """
-        return self.reward_distance_weight * distance
+    def _shaping(self, prev_d, d, w_app, w_prec):
+        """(approach, precision) per-step shaping [N, 1]: w_app (d_prev - d), w_prec (exp(-c d) - exp(-c d_prev))."""
+        e_prev, e = torch.exp(-self.reward_precision_scale * prev_d), torch.exp(-self.reward_precision_scale * d)
+        return w_app * (prev_d - d), w_prec * (e - e_prev)
 
     @property
     def active_capture_radius(self) -> float:
@@ -1627,23 +1555,3 @@ class PursuitEvasion(IsaacEnv):
             | (z < self.arena_z_min)
             | (z > self.arena_z_max)
         )
-
-    def _bounds_proximity(self, pos: torch.Tensor) -> torch.Tensor:
-        """0 deep inside the arena, ramping to 1 at each wall."""
-        m = max(self.bounds_margin, 1e-6)
-        half = self.arena_half_xy
-
-        def axis(coord, lo, hi):
-            return torch.maximum(
-                (lo + m - coord).clamp(min=0.0), (coord - (hi - m)).clamp(min=0.0)
-            ) / m
-
-        px = axis(pos[..., 0], -half, half)
-        py = axis(pos[..., 1], -half, half)
-        pz = axis(pos[..., 2], self.arena_z_min, self.arena_z_max)
-        return torch.maximum(torch.maximum(px, py), pz).clamp(0.0, 1.0)  # [N,1]
-
-    def _floor_proximity(self, pos: torch.Tensor) -> torch.Tensor:
-        """The floor part of _bounds_proximity: 0 above arena_z_min + bounds_margin, ramping to 1 at arena_z_min."""
-        m = max(self.bounds_margin, 1e-6)
-        return ((self.arena_z_min + m - pos[..., 2]).clamp(min=0.0) / m).clamp(0.0, 1.0)  # [N,1]

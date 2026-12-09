@@ -1,4 +1,6 @@
 name: PursuitEvasion
+# Thesis rule V7 (selected 2026-12-02 by F32 amendment 1; RESULTS.md#f32): the only thesis rule kept in the code.
+# Roncero's rules (same arena and horizon): PursuitEvasionRoncero.yaml. Pair both with algo.gae_cut_at_truncation=true.
 
 defaults:
   - /base/env_base@_here_
@@ -6,7 +8,7 @@ defaults:
 
 env:
   num_envs: 4096
-  max_episode_length: 1500
+  max_episode_length: 750   # 15 s at 50 Hz (sim.dt=0.01 s, 2 substeps)
   env_spacing: 12
 
 # Which side is trained with RL. The opponent is a frozen policy from the pool.
@@ -30,43 +32,30 @@ success_radius_eval: 0.1
 minimum_altitude: 0.1
 min_spawn_separation: 1.0
 
-# Reward weights. Terminal outcomes (magnitude reward_terminal_weight = W):
-#   * FULL WIN  (+W):  pursuer -> capture;  evader -> survived to the timeout.
-#   * FULL LOSS (-W):  own crash to the ground (z < minimum_altitude) / NaN,
-#     (evader only) departure through a wall or the ceiling, and (pursuer only)
-#     the timeout.
-#   * The OPPONENT crashing is neutral (0): it ends the episode with no terminal reward.
-#   Only the evader is confined to the arena: leaving ends the episode as its
-#   loss (neutral for the pursuer). The pursuer may leave freely, unpenalized.
-#   pursuer: +approach +precision -body_rate          +W(capture)   -W(own crash | timeout)
-#   evader:  +step                -body_rate -bounds  +W(survived)  -W(captured | own crash | own leave)
-reward_approach_weight: 7.0        # dense distance-closing (delta distance)
-reward_precision_weight: 10.0      # potential exp(-scale*d); pulls through the last meter
+# V7 endings and terminal rewards (magnitude reward_terminal_weight = W):
+#   * Capture is the only terminal ending (+W pursuer, -W evader).
+#   * Every other ending is a truncation (the value target bootstraps): either drone crashing (z < minimum_altitude
+#     or NaN), either drone leaving through a wall or the ceiling, and the time limit.
+#   * Own crash or own arena exit: -W for that drone; the opponent's crash or exit is neutral (0).
+#   * Time limit: 0 for both roles.
+#   pursuer: +approach +precision -smoothness -cmd_rate   +W(capture)   -W(own crash | own exit)
+#   evader:  +step (survival)     -smoothness -cmd_rate   -W(captured | own crash | own exit)
+reward_approach_weight: 7.0        # dense distance-closing, w (d_prev - d)
+reward_precision_weight: 10.0      # w (exp(-scale d) - exp(-scale d_prev)); pulls through the last meter
 reward_precision_scale: 5.0
-shaping_gamma: null                # thesis v2: gamma for potential-based shaping gamma*Phi(s')-Phi(s) (shaping.py); null = plain differences
 reward_body_rate_weight: 0.0       # penalty on actual body angular velocity
 reward_action_smoothness_weight: 0.5   # penalty on step-to-step CTBR jerk
 reward_cmd_rate_weight: 0.2         # penalty on commanded body-rate MAGNITUDE (anti-tumble; see envs/single/pursuit_evasion.py). The other two miss sustained saturated commands that tumble the real firmware rate loop.
 reward_terminal_weight: 100.0      # magnitude of every full win/loss outcome
-reward_bounds_weight: 1.0          # evader-only dense penalty ramping up within bounds_margin of a wall
-bounds_margin: 0.5
-reward_floor_weight: 0.0           # pursuer-only floor penalty (the evader's floor ramp, no walls / ceiling); 0 = off
-reward_step: 0.1                   # evader per-step survival reward; must exceed the per-step penalties
-# Thesis F8: reward_mode roncero = Sanchez Roncero et al. 2026 Eqs. (8)-(11) and endings (capture terminal; crash /
-# out-of-arena of either agent and the timeout are truncations); the thesis reward terms above are then unused.
-# Pair with algo.gae_cut_at_truncation=true. Coefficients from the paper (Sec. III-A c); see roncero_reward.py.
+reward_step: 1.25                  # evader per-step survival reward (V7)
+# reward_mode: thesis = V7 (above); roncero = Sanchez Roncero et al. 2026 Eqs. (8)-(11) and endings (capture terminal;
+# crash / out-of-arena of either agent and the timeout are truncations), the V7 terms above then unused. Coefficients
+# from the paper (Sec. III-A c); see roncero_reward.py. Use PursuitEvasionRoncero.yaml rather than overriding this.
 reward_mode: thesis
 roncero: {k_br: 0.001, k_sm: 0.002, k_b: 10.0, k_c: 10.0, k_app: 0.25, k_s: 0.0025, v_safe: 2.0, alpha_close: 3.0}
 # Thesis F16 (eval only, needs reward_mode=roncero): accumulate both roles' discounted Roncero returns in stats.
 payoff_returns: false
 payoff_gamma: 0.99
-# Thesis F9: one Roncero component at a time on top of the thesis rules (roncero_reward.ablate); all off = thesis.
-ablation: {no_timeout: false, closing_discount: false, truncate_failures: false, no_timeout_evader: false, oob_neutral: false}
-# Optional dense distance penalty (pursuer only), matching Intercept's
-# reward_distance = reward_distance_weight * distance. Negative weight penalizes
-# being far from the evader. Toggle with use_distance.
-use_distance: false
-reward_distance_weight: -0.1
 
 observation:
   include_noise: false

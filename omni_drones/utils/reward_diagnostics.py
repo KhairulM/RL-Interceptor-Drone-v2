@@ -6,7 +6,7 @@ import os
 import torch
 
 COMPONENTS = (
-    "approach", "precision", "distance", "survival", "boundary",
+    "approach", "precision", "survival",
     "body_rate", "action_smoothness", "cmd_rate", "terminal",
 )
 ENDINGS = ("capture", "own_crash", "opponent_crash", "own_oob", "opponent_oob", "timeout")
