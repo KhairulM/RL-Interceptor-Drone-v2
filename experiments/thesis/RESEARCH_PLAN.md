@@ -143,6 +143,14 @@ Pool split (§5) fixed before any D-run.
 - **Predictions.** QD-DPP evader pool has higher log-det (more clusters); final pursuer at least as strong in cross-play
 - **Status.** Dropped 10-28, replaced by F2b / F3.
 
+#### D4_hedge_uniform_floor (screening; queued 2026-12-07)
+- **Question.** How does Hedge's uniform probability floor affect shared two-role V7 self-play?
+- **Design.** Sweep the shared `hedge_gamma` over `{0.0, 0.3, 0.5, 0.7, 1.0}`, seeds `{0, 100, 200}`, on the F36 setup (26 stages x 50M, Hedge on both roles, same F36 estimator/RLS overrides). `hedge_gamma` is shared by both roles; `uniform_mix` is a separate default-sampler setting and is not changed. Reuse F36 as the gamma-0.7 arm, so train 12 new campaigns. The gamma-0.3 two-role smoke must pass first.
+- **Evaluation.** Each final P24 faces the same 12-policy evader bank: F25 and F33, seeds `{0, 100, 200}`, stages `{23, 25}` (four-policy batches). Primary summaries are per-seed J, equal-weight F25 and F33 family means, then their equal-weight common-bank mean. Also report the in-campaign P24-vs-E23 J as a diagnostic. Do not include F36 evaders in the common bank.
+- **Predictions.** None; this is a three-seed screening study, not a statistically reliable optimum search. Any gamma chosen for adoption needs confirmation.
+- **Queue and resources.** The three `thesis-d4-lane{0,1,2}` workers use `THESIS_MAX_ISAAC=3`. On 2026-12-08, the user authorized using free Isaac slots while F39/F37 continue. D4 only requires the retained F39 head-to-head decision (for selecting F36's estimator); F39 campaign completion and updated F37 results are not D4 data dependencies. Run the gamma-0.3 smoke first.
+- **Status.** Running from 2026-12-08 under the queue amendment; smoke first. Outputs: `D4_hedge_uniform_floor/{results.json,summary.md}`.
+
 ### Phase A: online adaptation
 
 Settings: **S1** within-episode (state reset per episode); **S2** across-episode (30 consecutive episodes vs the same evader, area under `J` vs episode index); **S3** switch (evader switches at t = 0.5 s; recovery time).
@@ -712,6 +720,212 @@ PSRO is necessary to separate the diversity contribution from switching the meta
   - *Confirmation.* The chosen value is run as the same 6-generation pilot with seeds 100 and 200 (two lanes, about 3.5 h), registered as a dated amendment here before it runs; the decision uses the three-seed means against T1-T5. If it holds, a full 26-stage campaign follows, evaluated with F27c's protocol (strong bank, exploiters, switch protocol), registered separately. If the three-seed diagonal still misses T1, the next lever is on the pursuer side (e.g. what its own arena exit costs it), not a larger evader reward.
 - **Status.** Done 2026-12-02 14:20. Scored in `F32_v8_pilots/targets.{py,json}`: no arm meets T1-T5; stopping rule branch (b) selects **V7** (3/5 vs V6b 1/5, V6b also shows the failure sign). RESULTS § [F31/F32](RESULTS.md#f32).
 - **Amendment 2 (2026-12-02 ~15:10 KST, user): V7 becomes the default thesis rule** for all new experiments. The registered confirmation pilots (V7, seeds 100/200) have not run; whether they run, or are replaced by the full 3-seed campaigns, is still to be decided by the user and will be recorded here before any new campaign starts.
+- **Amendment 3 (2026-12-02 15:45 KST, user): the seed-100/200 confirmation pilots are skipped.** V7 is frozen as the thesis rule on the single-seed evidence. Three-seed V7 matrices come from F33 (plain) and F36 (estimator + RLS) and are reported as descriptive only, not as a test of T1-T5.
+
+<a id="f33"></a>
+#### F33_v7_plain (registered 2026-12-02 15:45 KST, user request; baseline 2)
+
+- **Plan (user, 2026-12-02).** Final experiment block, to finish by 2026-12-06. Rule V7 is fixed (F32 amendments 2-3). Five experiments:
+  - **F33 (B2):** plain V7 self-play.
+  - **F34:** estimator retraining.
+  - **F35 (V1):** estimator with a fixed readout.
+  - **F36 (V2):** estimator + RLS.
+  - **F37:** evaluation of B1 (= F25, AMSPBH: Roncero's rules, plain, 2.2 m / 15 s), B2, V1 and V2.
+  - Order: F33 -> F34 -> F35 -> F36 -> F37, on 3 Isaac slots. RQ1 (diversity) is dropped and not written up further.
+- **Question.** Baseline 2: what does plain-observation self-play under V7 produce? It is the rule-matched control for F35/F36 and the V7 counterpart of B1.
+- **Design.**
+  - Task `PursuitEvasion` (V7), plain observation (no estimator), Hedge on both roles, warm start, scripted bootstrap, GAE cut at truncation.
+  - 26 alternating stages x 50M frames, seeds 0 / 100 / 200. Campaigns `thesis-F33-v7-plain-s{0,100,200}`; final pursuer = stage 24.
+  - A 2-stage two-role smoke runs first.
+- **Measures.** Training only. F37 evaluates the campaigns. F34 uses their checkpoints for estimator data. The in-campaign 6 x 6 matrix is reported descriptively.
+- **Predictions.** None registered.
+- **Execution.** Driver `F33` (`exps/f33_plain_v7.py`), three lanes (one campaign per Isaac slot). Logs in `experiments/thesis/F33_v7_plain/`. About 13 h.
+
+<a id="f34"></a>
+#### F34_estimator_v7 (registered 2026-12-02 15:45 KST, user request; offline estimator retraining)
+
+- **Question.** Retrain the learned acceleration estimator (NF basis, target = evader velocity change over H = 10 steps, history 10) and re-tune its RLS readout on V7-arena trajectories. Compare its error with the current F5 estimator.
+- **Data.** Recorded with run_stage evaluations (`eval_traj_out`; 4096 envs, 256 recorded envs per job, about 2250 steps per env). Plain pursuers record against frozen evaders.
+  - Pairings: B2 (F33) pursuers vs B2 and AMSPBH (F25) evaders, and AMSPBH pursuers vs AMSPBH and B2 evaders.
+  - *Train / val:* seeds 0 and 100.
+    - Recording pursuers: stages 6, 12, 18 and 24 of each family and seed (16 jobs).
+    - Each job's evader pool: both families, both seeds, stages 1, 5, 9, 13, 17 and 21 (24 evaders).
+    - Evader stages 23 and 25 are left out because F37 evaluates against them.
+    - Split: 80 % train / 20 % val by recorded env (the A1a/A2a draw).
+  - *Test (held-out policies):* seed 200.
+    - Recording pursuers: stages 12 and 24 of both families (4 jobs).
+    - Evaders: all RL evader stages of both families' s200 campaigns, plus F27's final evaders (stage 25, seeds 0 / 100 / 200, the ceiling-luring behaviour).
+    - F27 evaders are kept out of training because F27 is F37's switch target.
+- **Method.** A2a procedure, with H fixed at 10 (the estimator's definition since F5; the H-selection rule is not re-run).
+  - Basis: d 32, hidden 128, 8 epochs, at most 1.5M training samples.
+  - RLS: grid over delta {0.01, 0.1, 1, 10} x forgetting {0.98, 0.995, 0.999} on val, p_max_ratio 1, reset each episode.
+  - Errors on val and test for: zero, finite-difference persistence, the new basis frozen, the new basis + tuned RLS, and the F5 estimator (frozen and with its RLS 0.01 / 0.999).
+  - Data-amount check: the basis is also trained on 25 % and 50 % of the sample cap, and val error (frozen readout) is reported for 25 / 50 / 100 %.
+- **Outputs.** `F34_estimator_v7/{rollouts,models/nf_dvel_H10.pt,tuned_rls.json,pred_err.json,summary.md}`; F35/F36 use the model and tuned RLS.
+- **Predictions.** None registered.
+- **Execution.** Driver `F34` (`exps/f34_estimator_v7.py`). Recording jobs are shared by the three lanes. Runs after F33. About 2-3 h.
+
+<a id="f35"></a>
+#### F35_v7_est_fixed (registered 2026-12-02 15:45 KST, user request; V1)
+
+- **Status.** Done 2026-12-03 15:17 (3 seeds). Evaluated in F37; [results](RESULTS.md#f37).
+- **Question.** Does the learned acceleration estimate, with the readout fixed at the trained mean head (no RLS, in training and testing), change V7 self-play relative to plain B2?
+- **Design.** F33's campaign setup (V7, Hedge on both roles, 26 x 50M, seeds 0 / 100 / 200, final pursuer stage 24), plus F34's estimator on the pursuer with `task.adapt.freeze=true`. Frozen pursuer opponents get the same adapter (`opp_side`, also frozen). Evaders are plain. Campaigns `thesis-F35-v7-est-fixed-s{0,100,200}`. A 2-stage smoke runs first.
+- **Predictions.** None registered.
+- **Execution.** Driver `F35` (`exps/f35_f36_estimator_sp.py`), three lanes, after F34. About 13 h.
+
+<a id="f36"></a>
+#### F36_v7_est_rls (registered 2026-12-02 15:45 KST, user request; V2)
+
+- **Status.** Done 2026-12-04 16:35 (3 seeds; MLP estimator, per F39's head-to-head). Evaluated in F37; [results](RESULTS.md#f37).
+- **Question.** Same as F35, with the RLS readout updating online in training and testing (F34's tuned delta / forgetting).
+- **Design.** F35 with `task.adapt.freeze=false`. Campaigns `thesis-F36-v7-est-rls-s{0,100,200}`.
+- **Predictions.** None registered.
+- **Execution.** Driver `F36` (same module), three lanes, after F35 (user order: V1 then V2). About 13 h.
+
+<a id="f37"></a>
+#### F37_final_eval (registered 2026-12-02 15:45 KST, user request; evaluation of B1, B2, V1, V2)
+
+- **Status.** Done 2026-12-05 09:28 (486 evaluations, 30 exploiters); [results](RESULTS.md#f37). Post-hoc analyses (common-bank contrasts, outcome shares, switch by direction, in-campaign curves) were added after the registered results, in `F37_final_eval/posthoc.py`; they are labelled as post-hoc in RESULTS. 2026-12-07: V3 and every cross-bank batch with F39 evaders rerun after F39 amendment 3; **rerun done 2026-12-08 20:09 (543 evaluations incl. amendment 2's V1_live), identical to the first run, analysis final.**
+- **Pursuers (stage 24, seeds 0 / 100 / 200).**
+  - B1 = F25 (AMSPBH).
+  - B2 = F33.
+  - V1 = F35 (frozen readout).
+  - V2 = F36, evaluated twice: RLS live and RLS frozen at evaluation.
+  - That gives 5 evaluated conditions x 3 seeds.
+  - Every evaluation uses the V7 environment: V7 and Roncero's rules have identical endings, arena and horizon, and rewards do not enter evaluation.
+  - Capture radius 0.10 m only.
+- **Metric.** J = neutralisation rate: capture, evader crash or evader exit, over all episodes. Exploitability = 1 - J against an exploiter.
+- **Tests, in the user's priority order.**
+  1. *Switching evaders.*
+     - Pairs: F27's final evader (stage 25) and a plain evader, both from the next seed of the pursuer's own seed (0->100->200->0). The plain evader is the B2 (F33) final evader for B2 / V1 / V2 pursuers and the AMSPBH (F25) final evader for B1 pursuers.
+     - Both directions (F27->plain and plain->F27). The switch time is drawn per episode from {0.5, 1.0, 1.5, 2.0} s (rng seed + 401).
+     - Fixed controls: each evader alone.
+     - Measures: post-switch J and capture.
+  2. *Exploitability.*
+     - Per evaluated pursuer: two fresh evader exploiters, 100M frames each, trained from scratch against the frozen pursuer.
+       - One under V7 (task `PursuitEvasion`, seed 13000 + s).
+       - One under Roncero's rules (task `PursuitEvasionRoncero`, seed 13500 + s).
+       - Both use GAE cut at truncation. The pursuer keeps its estimator settings (V2: RLS live while the exploiter trains).
+     - 12 pursuers x 2 = 24 exploiters. V2-frozen is evaluated against V2's exploiters.
+     - Reported per rule, not averaged.
+  3. *Generalisation.*
+     - (a) Cross-campaign bank: the stage-23 and stage-25 evaders of all 12 evaluated campaigns (F25, F33, F35, F36 x 3 seeds), minus the pursuer's own campaign, weighted equally by campaign.
+     - (b) Final-evader set: the stage-23 and stage-25 evaders of F23, F24, F27 and F25 (all seeds; 2.2 m arena), minus the pursuer's own campaign (B1 / F25 only). That is 24 evaders, or 22 for B1.
+     - Pools: 4 evaders per job, 4096 envs, 1500-step cutoff, at least 2048 episodes per matchup.
+- **Primary contrasts.** Paired by seed, 3 seeds, mean and per-seed values; [ ] = range.
+  - V2 - B2 (estimator + RLS).
+  - V2 - V1 (training with RLS).
+  - V2 live - V2 frozen (test-time RLS).
+  - B2 - B1 (rule).
+  - Each on post-switch J, J against each exploiter, and J on the two generalisation sets.
+  - Secondary: V1 - B2.
+- **Predictions.** None registered.
+- **Execution.** Driver `F37` (`exps/f37_final_eval.py`). Exploiters and evaluations are shared by three lanes. B1 / B2 jobs can run as soon as their campaigns are done.
+- **Scope (user).** No Roncero + estimator arm, and RQ1 is not written up further. Estimator claims therefore hold under V7 only.
+- **Amendment (2026-12-04 KST, user, before F37 started): test-time swap to the uncapped MLP.** Two extra conditions: V1_full = F35's pursuers with F38's NF_full (same MLP recipe without the 1.5M-sample cap), readout fixed; V2_full = F36's pursuers with NF_full and RLS live (NF_full's tuned delta 0.01 / forgetting 0.999). Same tests as the other conditions; exploitability is measured against V1's / V2's exploiters (no new exploiters, as for V2_frozen). Secondary contrasts V1_full - V1 and V2_full - V2. The policies were trained on the capped estimator's outputs, so this tests whether a more accurate input helps without retraining, not what training with it would give. Adds 114 evaluations (~3 h).
+- **Amendment 2 (2026-12-07 KST, user; registered before any V1_live evaluation exists): RLS switched on at test time only (V1_live).**
+  - *Question.* Does a pursuer trained with the readout fixed gain from RLS updating its readout at evaluation? Earlier experiments tested only the other half of the 2 x 2 (training readout x test readout):
+    - RLS-trained pursuers with RLS live vs frozen at test (F14, F15, F17, F21, F24; F37 V2 - V2_frozen);
+    - RLS-trained vs frozen-trained pursuers, each tested as trained (F14 no-RLS, F21 frozen_train, F37 V2 - V1).
+    - Every frozen-trained pursuer was also evaluated frozen, so no closed-loop data exist for this cell. F40 measured only offline prediction error, on one frozen-trained pursuer's trajectories.
+  - *Condition.* V1_live = F35's stage-24 pursuers (seeds 0 / 100 / 200) with F34's MLP and RLS live (`task.adapt.freeze=false`), using F34's tuned δ 0.01 / λ 0.999, the same settings as V2. The readout starts each episode at the trained mean head, exactly as in V1, and only the online update differs.
+  - *Tests.* Unchanged F37 protocol: switch test + fixed controls, both exploiter evaluations, cross bank and final-evader set.
+    - Exploitability uses V1's exploiters; no new exploiters are trained (as for V2_frozen / V1_full). Those exploiters were trained against the frozen readout, so V1_live's exploitability is measured against a non-adapted attacker.
+    - The cross bank is the same as V1's (it excludes F35 only), so V1_live - V1 needs no bank correction.
+  - *Contrasts.*
+    - Primary: V1_live - V1 (test-time RLS on a frozen-trained policy).
+    - Secondary: V2 - V1_live (training with RLS when both run RLS at test time).
+    - Also reported for each contrast: the post-hoc common-bank J (`posthoc.py`).
+  - *Predictions (registered before any V1_live data; based on F14/F17/F24/F37 live-minus-frozen ≤ 0.013 and F40's offline 0.160 -> 0.150).*
+    1. |mean V1_live - V1| ≤ 0.02 on each of post-switch J, final-set J and common-bank J. Held only if all three hold.
+    2. V1_full - V1 > V1_live - V1 on final-set J on all three seeds: a more accurate basis matters more than online readout updates. Held if true for every seed.
+  - *Cost and slot.* 57 evaluations (per seed: 2 switch + 2 fixed + 2 exploiter + 7 cross + 6 final), about 1.5 h. They run inside F37's pending rerun after the F39 campaigns (F39 amendment 3), on the same two lanes; no separate launch.
+
+- **Amendment 3 (2026-12-09 ~11:50 KST, user; post-hoc, no predictions): APF evader as an extra generalisation test.**
+  - *Test.* Every F37 condition's stage-24 pursuer (9 conditions x 3 seeds = 27 evaluations) against Sanchez Roncero et al.'s APF evader (2026, Sec. IV-B c), scripted, never in any training pool. F37's pool-job setup (thesis environment, 0.10 m, RNG seed + 1000, >= 2048 episodes). Driver `exps/f37_apf_eval.py` (`run.py --exp F37apf`), outputs `evals/{cond}_s{seed}_apf.json`.
+  - *APF evader* (`apf_evader` heuristic in `pursuit_evasion.py`): repulsion k r/|r|^alpha from the pursuer and from each arena face (bounds inset 0.25 m), k_P = k_W = 0.5, alpha = 2, active within 4 m; the normalised sum is a 1.5 m/s velocity reference. **Deviations (found in smoke tests, before any F37apf result was used):** (1) it is tracked as a position target 0.5 s ahead (clamped like every scripted opponent) without the velocity feed-forward; (2) its heading is held constant instead of facing the flee direction. Recorded trajectories showed the remaining crashes were dives at 2-5 m/s far from the pursuer, started when the heading setpoint flipped as the field turned (yaw-torque saturation on the low thrust-to-weight Crazyflie). Smoke vs the F33 s0 stage-24 pursuer (1024 envs), evader crash / exit / capture: with feed-forward 0.285 / 0.174 / 0.433; without, heading following the field 0.187 / 0.079 / 0.702 (a planar variant 0.203 / 0.114); without, constant heading (used) 0.112 / 0.071 / 0.788; scripted flee 0.105 / 0.038 / 0.829, hover 0.058 / 0.051 / 0.868. A first full run with the heading-following version was stopped at 22 of 27 evaluations and archived unused (`F37_final_eval/apf_archive_yawflip_20261209/`). Capture rate is reported next to J.
+  - *Slots.* D4's three lanes were stopped at 11:52 (user: "pause D4 first"); they resume from their last finished stages afterwards.
+  - *Outcome.* Done 2026-12-09 13:27 (27 evaluations, 36,187-60,003 episodes each); D4 restarted 13:29. [Results](RESULTS.md#f37-apf).
+
+<a id="f38"></a>
+#### F38_gru_estimator (registered 2026-12-03 13:45 KST, user request; offline, no Isaac)
+
+- **Status.** Done 2026-12-03 14:00. Gate FAIL (GRU+RLS / NF_full+RLS test 0.906, F27 0.921; cost pass). F39 not run. [Results](RESULTS.md#f38).
+
+- **Question.** Does a recurrent basis (GRU over the whole episode) predict the evader's velocity change better than F34's basis over the last 10 observations? Both adapt within an episode, the GRU through its memory and the NF through RLS, so the comparison is also "in-context memory vs explicit RLS".
+- **Data.** F34's merged recordings (`F34_estimator_v7/rollouts/traj_{train,test}.pt`), F34's 80/20 env split (`val_columns`, seed 0), and F34's test set (seed-200 B2 + AMSPBH evaders and the three F27 final evaders). No new recordings.
+- **Models.** Same target (dvel), horizon H = 10, feature width d = 32, per-evader heads + shared head in pretraining, Adam 1e-3, seed 0.
+  - *NF:* F34's model (training capped at 1.5M samples, 8 epochs).
+  - *NF_full:* the same network and recipe without the sample cap. Control for data amount, because F34's scaling check had not levelled off and the GRU sees every recorded step.
+  - *GRU:* `GRUCell(9, 128)` -> `Linear(128, 32)` -> tanh, hidden state reset at each episode start. Truncated backprop over 100-step chunks (2 s) with the state carried across chunks, 256 envs per batch, gradient clip 1.0, 12 epochs; the final epoch is kept.
+  - Each model is scored with the readout fixed and with RLS; RLS (delta, forgetting) is tuned per model on F34's val grid.
+- **Code path.** `OpponentAdapter(kind="gru")` in `omni_drones/utils/opponent_adapt.py`; every error is measured by replaying through it (the code F39 training would use). The `nf` path is unchanged.
+- **Measures.** Mean |y - y_hat| on val and test; on test also the F27 evaders (mean of the three per-evader means), by time in episode and by evader. Step cost of the adapter at 4096 envs, `nf` vs `gru`, with and without RLS.
+- **Gate for F39, fixed before any F38 result.** The GRU variant (fixed readout or RLS) is chosen on **val**. Reference E_ref = the lower test error of NF+RLS and NF_full+RLS; F27_ref = that same variant's F27 error. F39 runs only if both hold:
+  1. accuracy: GRU test error <= 0.9 E_ref, **or** (GRU F27 error <= 0.9 F27_ref **and** GRU test error <= E_ref);
+  2. cost: the estimated training slowdown, 2 x (GRU - NF step time) / 117 ms (one vectorised 4096-env step at ~35k fps per slot, two adapters in evader stages), is <= 15 %.
+  The gate is computed by the driver (`gate.json`). If it fails, F38 is reported as an ablation and F39 is not run.
+- **Predictions.** None registered.
+- **Execution.** Driver `F38` (`exps/f38_gru_estimator.py`), one process on the GPU next to F35's three Isaac jobs (2-3 GB). About 1-2 h. Outputs in `experiments/thesis/F38_gru_estimator/`.
+
+<a id="f39"></a>
+#### F39_v7_est_gru (registered 2026-12-03 13:45 KST, user request; V3; amended 14:25: runs after F35 and picks F36's estimator)
+
+- **Status.** F38's gate failed (2026-12-03 14:00). **Amendment 1 (2026-12-03 14:25 KST, user override of the gate, before any F39 or F37 data):** F39 runs anyway, right after F35, and decides F36's estimator. The original design below (GRU variant chosen on val, slotted after F37, add-on evaluation) is replaced by:
+  - *Design.* F35's setup with F38's GRU in place of the MLP and the **readout fixed** (`task.adapt.kind=gru`, `freeze=true`), so V3 vs V1 differs only in the estimator. Campaigns `thesis-F39-v7-est-gru-s{0,100,200}`, 2-stage smoke first. Driver `F39` (`exps/f39_gru_sp.py`), chain F35 -> F39 -> head-to-head -> F36 -> F37 on 3 lanes.
+  - *Head-to-head (picks F36's estimator).* F37's switch test (+ fixed controls) and final-evader set for V1 and V3, run with F37's code into F37's files (F37 reuses them). Score = mean over seeds of (post-switch J + final-set J) / 2. F36 uses the GRU (F38 model and tuned RLS) only if V3's score is strictly higher than V1's; otherwise F36 runs as registered (F34's MLP). Written to `F39_v7_est_gru/decision.json`.
+  - *F37 amendment.* V3 becomes a full F37 arm (switch, fixed controls, two exploiters per seed, both pools). The cross-campaign bank grows to the 15 campaigns of B1, B2, V1, V3, V2 (minus the pursuer's own). Contrasts: V2 - B2; V2 - (the fixed-readout arm with the same estimator as V2: V3 if the GRU is picked, else V1); V2 - V2_frozen; B2 - B1 (primary); V3 - V1 (GRU vs MLP, readout fixed) and V1 - B2 (secondary).
+  - *Confound.* F38's GRU was trained on all 6.9M samples, F35's MLP on the 1.5M-sample cap. V3 - V1 is therefore "GRU on all data vs MLP on capped data"; offline, most of that gap came from the data amount (F38: NF 0.150 -> NF_full 0.126 -> GRU 0.114, RLS, test).
+  - *Timing.* F39 ~11 h (to ~02:00 12-04), head-to-head ~1 h, F36 ~11 h (to ~14:00 12-04), F37 (6 arms, 30 exploiters) to about early 12-05.
+- **Amendment 2 (2026-12-03 14:30 KST, user, before F39 started): equal data for V3 and V1.** F39 uses **F38b**, a GRU trained with F38's recipe under F34's 1.5M-sample cap, instead of F38's uncapped GRU. Because a recurrent model needs whole sequences, the cap is applied to whole training envs: a random subset (seed 0) holding just over 1.5M valid targets, where F34's MLP drew 1.5M windows from all training envs. This removes amendment 1's confound (V3 - V1 now compares the network type at equal data). If the GRU wins the head-to-head, F36 uses F38b with its own tuned RLS. F38b is also scored offline like F38 (`F38_gru_estimator/{pred_err_cap.json,tuned_rls_cap.json,summary.md}`). F39 waits for F38b (`DONE_cap`) before its smoke.
+- **Amendment 3 (2026-12-07 11:30 KST, user): rerun of the three F39 campaigns, replacing the first run.**
+  - *Design.* Unchanged: same seeds 0 / 100 / 200, same F38b model, readout fixed, same campaign names. The code path, model file and driver are unchanged since the first run; Isaac is not bit-deterministic, so this is a new realisation of the same configuration.
+  - *Slots.* `common.MAX_ISAAC` 3 -> 2: two campaigns run in parallel, the third afterwards. The 2-stage smoke is kept (same configuration).
+  - *Archived* to `F39_v7_est_gru/archive_run1_20261207/`:
+    - the three first-run campaigns and their logs;
+    - F37's V3 evaluations and V3 exploiters;
+    - the 42 cross-bank batches of the other arms that contain F39 evaders (the bank includes F39's stage-23/25 evaders for every arm);
+    - F37's `results.json`, `summary.md` and `posthoc.{md,json}`.
+  - *Then.* F37 reruns those jobs with the full protocol (switch, fixed controls, both exploiters, both pools) and re-analyses.
+  - *Kept.* `decision.json` stays as recorded: F36 was trained on its outcome (MLP). The head-to-head is not re-decided.
+  - *Predictions.* None registered. RESULTS § F39 / § F37 will report the first run's numbers as superseded alongside the rerun's.
+  - *Outcome (2026-12-08).* Campaigns done 12-08 03:55, F37 jobs 20:09. The rerun is bit-identical to the first run (78 checkpoints, 6 V3 exploiters, 198 shared F37 evaluation files, all F37 analysis numbers), so the design note above that Isaac is not bit-deterministic is wrong for these campaigns: the rerun reproduced the first run rather than giving a new realisation. [Results](RESULTS.md#f39).
+
+
+- **Question.** Does self-play with the GRU estimator (V3) beat V2 (NF + RLS)?
+- **Design.** F35/F36's campaign setup (V7, Hedge on both roles, 26 x 50M, seeds 0 / 100 / 200, final pursuer stage 24) with F38's GRU model and the variant chosen on val (`task.adapt.kind=gru`; RLS live or readout fixed, with F38's tuned RLS). Frozen pursuer opponents get the same adapter (`opp_side`). Campaigns `thesis-F39-v7-est-gru-s{0,100,200}`, 2-stage smoke first.
+- **Slot.** After F37 (core results first). About 11 h on 3 Isaac slots.
+- **Evaluation (F37 add-on).** V3 gets F37's protocol unchanged: switch test, fixed controls, two exploiters per seed (V7 and Roncero rules, 100M), cross-campaign bank and final-evader set. V3's cross-campaign bank is the 12 F37 campaigns (none is its own); V3's evaders are not added to the other arms' banks. Contrasts: V3 - V2 (primary), V3 - B2.
+- **Predictions.** None registered.
+
+<a id="f40"></a>
+#### F40_readout_rules (registered 2026-12-03 KST, user request; offline ablation, no self-play arm)
+
+- **Question.** Do adaptation rules other than RLS get more out of the learned basis, especially after an evader switches behaviour?
+- **Rules** (`OpponentAdapter(update=...)`; features unchanged; existing `rls` path unchanged):
+  1. *Fixed readout* and *RLS* (delta 0.01, forgetting 0.999; F34/F38 tuned) as references.
+  2. *Kalman filter* (Neural-Fly, O'Connell et al. 2022, without the tracking term, which has no counterpart here): damping toward the trained mean head and additive process noise; grid kf_lambda {0, 1e-3, 1e-2, 3e-2} x kf_q {0, 1e-6, 1e-5, 1e-4} (unit noise, P0 = 0.01 I).
+  3. *Bayesian readout + online changepoint detection* (ALPaCA / MOCA, Harrison et al. 2020): 5 run-length hypotheses; grid hazard {1/25, 1/100, 1/400} x noise variance {0.003, 0.01, 0.03}.
+  4. *Multiple-model bank* over the per-evader heads learned with the basis plus the shared head (MMAE with fixed-share / IMM mixing): grid noise variance {0.003, 0.01, 0.03} x stay probability {0.9, 0.98, 0.995}.
+- **Bases.** F34's MLP recipe (1.5M-sample cap) and F38b's capped GRU, both retrained with the same recipe and seed so that their per-evader heads are saved (the earlier model files dropped them).
+- **Data and selection.** Each rule's parameters are chosen on F34's val envs (mean error) only. Part A: val / test / F27 / by time in episode on F34's recordings. Part B (switch test): two recordings made in Isaac when F36 starts (first free slot): F35 s0's stage-24 pursuer (readout fixed) against F37's V1 s0 switch pair (F27 s100 <-> F33 s100 final evaders), both directions, switch at 0.5 / 1.0 / 1.5 / 2.0 s, 1024 envs, all recorded. Error by steps since the switch (pre 50, post 0-25, 25-50, 50-100). The full grid on the switch data is reported as exploratory.
+- **Limits.** Open-loop: the recorded pursuer does not react to the rule being scored, so this measures prediction error, not J. No closed-loop arm is planned this week (Isaac is booked until F37 ends).
+- **Post-hoc amendment (2026-12-03 19:05 KST, user, after part A):** several val optima sat on a grid edge (KF q max for the MLP; changepoint hazard and noise max; bank noise and stay min). Extended grids (`F40ext`): KF lambda {3e-4, 1e-3, 3e-3} x q {3e-4, 1e-3, 3e-3}; changepoint hazard {0.04, 0.1, 0.2, 0.4} x noise {0.03, 0.1, 0.3}; bank noise {3e-4, 1e-3, 3e-3} x stay {0.5, 0.7, 0.9}. Selection = best on val over registered + extended points. Reported as exploratory in `summary_ext.md`; the registered selection stays the primary result.
+- **Predictions.** None registered.
+- **Execution.** Driver `F40` (`exps/f40_readout_rules.py`), one offline process; part B waits for `F40_readout_rules/rollouts/traj_switch_*.pt`, recorded by F36's lanes before their smoke (`f40.record_switch`, failures logged and never block F36). Tests: `tests/test_f40_design.py`, F40 cases in `tests/test_opponent_adapt.py`.
+
+<a id="f41"></a>
+#### F41_open_epn (registered 2026-12-04 KST, user request; offline comparison with OPEN's evader prediction network)
+
+- **Question.** How does OPEN's evader prediction network (Chen et al., RA-L 2025, "Online Planning for Multi-UAV Pursuit-Evasion in Unknown Environments Using Deep Reinforcement Learning"; code github.com/thu-uav/Multi-UAV-pursuit-evasion, commit c1041e8) compare with our learned estimator (+ RLS) as an evader predictor?
+- **EPN replica** (their `TP_net` and env code): 1-layer LSTM, 64 hidden, over the last n = 10 frames -> Linear(64, 3K) -> tanh = next K evader positions, normalised (x, y / 2.0 m half arena; z from [0, 2.2] to [-1, 1]). Frame = [raw step in episode, evader position, evader velocity, pursuer position], raw as in their env. Adam 1e-4, MSE, 40 epochs, batch 4096, final epoch kept. Variants: K = 5 (as published, in steps), K = 11 (so the velocity change over H = 10 can be read off), K = 11 with normalised inputs (robustness only).
+- **Deviations from OPEN.** Trained offline on F34's recordings, where they co-train online inside MAPPO (only a closed-loop arm can test that); history padded per episode with the episode's first frame (their history deque is never cleared between episodes); their 100 Hz step counts used at our 50 Hz (n = 0.2 s, K = 5 -> 0.1 s).
+- **Data cap (user).** Same as F34's MLP: 1.5M windows drawn at random (seed 0) from all training envs; F34's 80/20 env split.
+- **Compared with.** Constant velocity; F34's MLP fixed and RLS; F38b's capped GRU fixed and RLS; the MLP bank (F40 registered tuning).
+- **Measures.** At the prediction time t, on a common mask (t + 11 inside the episode): evader position error 1, 5, 10 steps ahead (m); error of the velocity change over 10 steps (m/s). Our estimators' positions by constant-acceleration extrapolation of their predicted mean acceleration; the EPN's velocity change by central difference of its positions at t + 9 and t + 11. val / test / F27 as F34; F40's two switch recordings with windows relative to the switch.
+- **Predictions.** None registered.
+- **Execution.** Driver `F41` (`exps/f41_open_epn.py`), one offline process (GPU, no Isaac). Tests `tests/test_f41_design.py`.
 
 ## 5. Protocol details
 
@@ -774,6 +988,7 @@ Chronological. Amendment details are in the §4 entries.
 | 11-04 | F5 added (17:40); freeze 11-05 -> 11-08 | User |
 | 11-04 | F3 amendment 6 / F5 amendment 1 (21:11); F4c post-hoc `_no_s1` | User: avoid data leakage |
 | 11-05 | F5 Exp 2 paused (14:38); post-hoc: F3 QD-DPP sampled like Hedge (mean TV 0.010) | User: improve QD-DPP first |
+| 12-07 | D4_hedge_uniform_floor queued: shared Hedge gamma `{0.0, 0.3, 0.5, 0.7, 1.0}`, 3 seeds, F25/F33-only evaluation bank; reuse F36 gamma 0.7 | User request; D4-only three-slot workers wait for the F39/F37 rerun |
 | 11-05 | F6 added (~16:00); F6 amendment 1 (16:12) | User |
 | 11-05 | F5c evaluates Exp 1 alone | Exp 1 does not depend on Exp 2 |
 | 11-06 | F5 amendment 2 (12:45) | User, after the 2-seed results |
@@ -798,3 +1013,12 @@ Chronological. Amendment details are in the §4 entries.
 | 11-26 | F23_v3_rls registered (17:41): v3 + acceleration estimator/RLS; 3 seeds x 26 stages, full evaluation; F14 v2d RLS retained only as a historical, non-matched reference | User: test v3 with acceleration estimator + RLS; selected existing historical v2d reference, full evaluation and three seeds x 26 stages |
 | 11-27 | F24_v3_hedge registered (07:25): F23 restarted with Hedge on both roles (F23 ran uniform sampling despite registering Hedge) and boundary-penalty margin 0.3 m; 3 seeds x 26 stages, F23's v3 evaluation. F23 is left to finish; F23c batch-path bug fixed before it started (0.15 m pool evaluations would have reused the 0.10 m files) | User: restart from F23, fix the sampler to Hedge, margin 0.3 instead of 0.5 |
 | 12-02 | Old rules removed from the code (user): V3-V8 task configs, thesis-v2 shaping, boundary / floor / distance penalties and F9 `task.ablation.*` switches deleted; V7 flattened into `PursuitEvasion.yaml`, Roncero's rules (2.2 m / 15 s, as F25) in `PursuitEvasionRoncero.yaml`; X0-F32 drivers archived (`exps/archive/`). Restore point commit `7890f41`. Isaac golden traces (V7 and Roncero, both roles, trained agents, all endings) bit-identical before and after | User: only the selected thesis rule and Roncero's rule should live in the code |
+| 12-03 | F39 run despite F38's failed gate (GRU / NF_full 0.906 vs 0.90); F39 moved before F36 with the readout fixed; F36's estimator chosen by a V1-vs-V3 head-to-head; V3 added to F37 | User override after seeing F38's offline result; decided before any F39 or F37 data |
+| 12-03 | F39 uses F38b (GRU under F34's 1.5M-sample cap, applied to whole envs) instead of the uncapped GRU | User: V3 vs V1 must compare the estimator type at equal data; decided before F39 started |
+| 12-03 | F40 registered (offline readout-rule ablation); F36's lanes first record two switch-test trajectories for it (~15 min before F36's smoke) | User: compare adaptation rules other than RLS on the learned basis; the only free Isaac time before F37 ends |
+| 12-03 | F40 grids extended post-hoc past edge optima (F40ext); registered selection kept as primary | User, after seeing part A |
+| 12-04 | F37: V1_full / V2_full added (test-time swap to the uncapped MLP, evaluation only) | User: use both the capped and the full-data estimator in the evaluation; decided before F37 started |
+| 12-04 | F41 registered (offline OPEN EPN comparison, same 1.5M cap as the MLP) | User: compare OPEN's evader prediction network with our estimator + RLS |
+| 12-07 | F39 campaigns rerun with the same seeds, replacing the first run (archived); `MAX_ISAAC` 3 -> 2; F37's V3 arm and the cross batches containing F39 evaders rerun; `decision.json` kept | User request after F37 was written up |
+| 12-07 | F37 amendment 2: V1_live (F35 pursuers, RLS live at evaluation only), with two registered predictions | User: test the untested training-frozen / test-live cell; registered before any V1_live data |
+| 12-09 | F37 amendment 3: APF evader test (27 evaluations), D4 paused for it | User: add an APF evader to the generalisation test |

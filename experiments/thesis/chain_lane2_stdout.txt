@@ -1,0 +1,50 @@
+=== start F34 (--exp F34)
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s0_p6.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s0_p12.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s0_p24.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s100_p6.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s100_p18.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_b2_s200_p24.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_amspbh_s0_p18.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_amspbh_s100_p6.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_amspbh_s100_p12.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_amspbh_s100_p24.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/evals/record_amspbh_s200_p12.json
+F34 basis: val shared mse 0.04755
+F34 estimator done: tuned RLS {'delta': 0.01, 'forgetting': 0.999}
+=== done F34
+=== start F35 (--exp F35)
+campaign thesis-F35-smoke-v7-est-fixed start: start_role=pursuer warm_start=true uniform_mix=1.0 wandb_mode=disabled pursuer_sampler=hedge evader_sampler=hedge seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F35-smoke-v7-est-fixed task=PursuitEvasion seed=0 n_stages=2 max_total_stages=2 frames_per_stage=2000000 num_envs=256 task_overrides=[algo.gae_cut_at_truncation=true,wandb.group=thesis-F35-smoke-v7-est-fixed] eval_extra_overrides=[eval_cutoff_steps=1500] role_task_overrides.pursuer=[task.adapt.enabled=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true] role_task_overrides.evader=[task.adapt.opp_side=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true]
+campaign thesis-F35-smoke-v7-est-fixed exit 0
+F35 two-role smoke passed
+campaign thesis-F35-v7-est-fixed-s0 start: start_role=pursuer warm_start=true uniform_mix=1.0 wandb_mode=online pursuer_sampler=hedge evader_sampler=hedge seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F35-v7-est-fixed-s0 task=PursuitEvasion seed=0 n_stages=26 max_total_stages=26 frames_per_stage=50000000 task_overrides=[algo.gae_cut_at_truncation=true,wandb.group=thesis-F35-v7-est-fixed-s0] eval_extra_overrides=[eval_cutoff_steps=1500] role_task_overrides.pursuer=[task.adapt.enabled=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true] role_task_overrides.evader=[task.adapt.opp_side=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true]
+campaign thesis-F35-v7-est-fixed-s0 exit 0
+[skip: campaign thesis-F35-v7-est-fixed-s100 run by another lane]
+[skip: campaign thesis-F35-v7-est-fixed-s200 run by another lane]
+F35 campaigns complete
+=== done F35
+=== start F39 (--exp F39)
+[skip: campaign thesis-F39-smoke-v7-est-gru run by another lane]
+F39 two-role smoke passed
+[skip: campaign thesis-F39-v7-est-gru-s0 run by another lane]
+campaign thesis-F39-v7-est-gru-s100 start: start_role=pursuer warm_start=true uniform_mix=1.0 wandb_mode=online pursuer_sampler=hedge evader_sampler=hedge seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F39-v7-est-gru-s100 task=PursuitEvasion seed=100 n_stages=26 max_total_stages=26 frames_per_stage=50000000 task_overrides=[algo.gae_cut_at_truncation=true,wandb.group=thesis-F39-v7-est-gru-s100] eval_extra_overrides=[eval_cutoff_steps=1500] role_task_overrides.pursuer=[task.adapt.enabled=true,task.adapt.kind=gru,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F38_gru_estimator/models/gru_dvel_H10_cap1.5M.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true] role_task_overrides.evader=[task.adapt.opp_side=true,task.adapt.kind=gru,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F38_gru_estimator/models/gru_dvel_H10_cap1.5M.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=true]
+campaign thesis-F39-v7-est-gru-s100 exit 0
+[skip: campaign thesis-F39-v7-est-gru-s200 run by another lane]
+F39 campaigns complete
+F39 head-to-head evaluations complete (60 jobs)
+=== done F39
+=== start F36 (--exp F36)
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F40_readout_rules/evals/record_switch_f27_to_plain.json
+[skip: eval locked by another lane] /home/user/Projects/RLInterceptorDrone/experiments/thesis/F40_readout_rules/evals/record_switch_plain_to_f27.json
+campaign thesis-F36-smoke-v7-est-rls start: start_role=pursuer warm_start=true uniform_mix=1.0 wandb_mode=disabled pursuer_sampler=hedge evader_sampler=hedge seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F36-smoke-v7-est-rls task=PursuitEvasion seed=0 n_stages=2 max_total_stages=2 frames_per_stage=2000000 num_envs=256 task_overrides=[algo.gae_cut_at_truncation=true,wandb.group=thesis-F36-smoke-v7-est-rls] eval_extra_overrides=[eval_cutoff_steps=1500] role_task_overrides.pursuer=[task.adapt.enabled=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=false] role_task_overrides.evader=[task.adapt.opp_side=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=false]
+campaign thesis-F36-smoke-v7-est-rls exit 0
+F36 two-role smoke passed
+campaign thesis-F36-v7-est-rls-s0 start: start_role=pursuer warm_start=true uniform_mix=1.0 wandb_mode=online pursuer_sampler=hedge evader_sampler=hedge seed_heuristics.pursuer=[pure_pursuit,apf] seed_heuristics.evader=[hover,circular,flee,weave] run_name=thesis-F36-v7-est-rls-s0 task=PursuitEvasion seed=0 n_stages=26 max_total_stages=26 frames_per_stage=50000000 task_overrides=[algo.gae_cut_at_truncation=true,wandb.group=thesis-F36-v7-est-rls-s0] eval_extra_overrides=[eval_cutoff_steps=1500] role_task_overrides.pursuer=[task.adapt.enabled=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=false] role_task_overrides.evader=[task.adapt.opp_side=true,task.adapt.kind=nf,task.adapt.target=dvel,task.adapt.history=10,task.adapt.horizon=10,task.adapt.model_path=/home/user/Projects/RLInterceptorDrone/experiments/thesis/F34_estimator_v7/models/nf_dvel_H10.pt,task.adapt.forgetting=0.999,task.adapt.delta=0.01,task.adapt.p_max_ratio=1.0,task.adapt.reset_on_episode=true,task.adapt.freeze=false]
+campaign thesis-F36-v7-est-rls-s0 exit 0
+[skip: campaign thesis-F36-v7-est-rls-s100 run by another lane]
+[skip: campaign thesis-F36-v7-est-rls-s200 run by another lane]
+F36 campaigns complete
+=== done F36
+=== start F37 (--exp F37)
+F37 evaluations complete (486 jobs)
+=== done F37
