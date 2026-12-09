@@ -1,4 +1,4 @@
-"""Export F25 seed 0's final pursuer and last two evaders without Isaac Sim."""
+"""Export F25 seed 100's final pursuer and last evader without Isaac Sim."""
 
 import os
 import sys
@@ -11,13 +11,12 @@ REPO = os.path.abspath(os.path.join(HERE, "../../../.."))
 sys.path.insert(0, os.path.join(REPO, "scripts/deploy/artifacts/thesis_F14_rls_s200"))
 from export_noisaac import build, pec  # noqa: E402
 
-CAMPAIGN = os.path.join(REPO, "scripts/selfplay/outputs/thesis-F25-roncero-z22-15s-s0")
+CAMPAIGN = os.path.join(REPO, "scripts/selfplay/outputs/thesis-F25-roncero-z22-15s-s100")
 REFERENCE = os.path.join(REPO, "scripts/deploy/artifacts/thesis_F8b_roncero_s0")   # same task family, plain obs
 OBS = 28
 EXPORTS = (
     ("pursuer", "pursuer", "pursuer_stage24.pt"),
     ("evader", "evader", "evader_stage25.pt"),
-    ("evader_stage23", "evader", "evader_stage23.pt"),
 )
 
 
@@ -42,9 +41,9 @@ def export(name, role, checkpoint):
     meta.notes = {
         **meta.notes,
         "checkpoint": ckpt,
-        "exported_by": "thesis_F25_roncero_s0/export_noisaac.py; metadata adapted from F8b",
+        "exported_by": "thesis_F25_roncero_s100/export_noisaac.py; metadata adapted from F8b",
         "task": "PursuitEvasion (reward_mode=roncero, z_max 2.2, 750 steps)",
-        "trained_against": "Hedge self-play pool of thesis-F25-roncero-z22-15s-s0",
+        "trained_against": "Hedge self-play pool of thesis-F25-roncero-z22-15s-s100",
     }
 
     os.makedirs(out)
