@@ -6,9 +6,21 @@ Measured results only. Each section is filled when the experiment finishes, with
 - J = neutralisation rate (capture, evader crash or evader out of bounds), mean over seeds; [ ] = 95 % bootstrap CI over seeds (with 2 seeds, the range of the two values); "supported" = paired CI excludes 0 (coarse with 3-5 seeds). M0 = plain pursuer (observes evader position + velocity, no acceleration).
 - Training radius and primary results: 0.10 m. **0.15 m values are eval-only exact re-scores** of the same episodes ([R15_rescore/](R15_rescore/), `rescore.py`). Every policy and exploiter was trained for 0.10 m, so **J at 0.15 m is an upper bound and exploitability a lower bound for a 0.15 m game**. Sections below write "(0.15 m convention)" for this. Exception: F7 trained its pursuers and exploiters at 0.15 m.
 
-## Summary (updated 2026-12-02 KST; details in the sections below)
+## Summary (updated 2026-12-09 KST; details in the sections below)
 
 One finding per bullet, 0.10 m unless marked; numbers are copied from the linked sections.
+
+- **F35/F36/F37 (final block under V7: plain B2, MLP estimator fixed V1 / with RLS V2, GRU fixed V3, AMSPBH B1; 3 seeds; [section](#f37)):**
+  - **The learned estimator helps; RLS adds nothing consistent.** V2 - B2 post-switch J is +0.177 (capture +0.231) and common-bank J +0.105, both positive on all three seeds; V1 - B2 gives about the same switch gain (+0.166), so V2 - V1 is mixed on every measure except V7-rule exploitability (-0.088). V2 live - frozen is within ±0.013 on every measure.
+  - **A more accurate estimate at test time raises J by 0.03-0.07** (uncapped-MLP swap, positive on all seeds for V2), but every pursuer stays highly exploitable (0.68-0.83), mostly through evader survival to the time limit.
+  - **The post-switch J reflects play against the second evader, not adaptation:** it is within -0.023 to +0.051 of the fixed control against that evader.
+  - **Estimator campaigns breed harder evaders**, which reverses the in-campaign ranking and biases F37's cross-bank J. The GRU arm's late collapse is a weaker pursuer (common bank -0.109 vs V1, all seeds).
+  - **RLS switched on only at test time does nothing either:** V1_live - V1 (F35 pursuers with live RLS) is within ±0.019 on every measure.
+  - **Stage-23-only pools and switch time (post-hoc, [section](#final-s23)) keep every ranking.** Common-bank J (the same 10 evaders for every pursuer of a seed): Estimator w/ RLS 0.595, w/o RLS 0.546, Plain 0.450, AMSPBH 0.401; both estimator arms beat Plain on all seeds. Failure-penalized time after a switch: 6.88 / 7.31 / 9.45 / 8.26 s. Against AMSPBH's own evaders every thesis-rule pursuer beats the AMSPBH pursuer (J +0.146 to +0.222, all seeds).
+  - **A scripted APF evader (Sanchez Roncero et al.) does not separate the pursuers** ([F37 amendment 3](#f37-apf)): J 0.955-0.976 for all four main variants, AMSPBH highest; capture 0.729 (Plain) to 0.795 (AMSPBH), Estimator w/ RLS 0.794.
+  - **The F39 rerun reproduced the first run bit for bit** (all 78 checkpoints, the V3 exploiters and all 198 shared evaluation files are identical), so the campaigns are deterministic given the seed on this machine and F37's numbers are final. Re-running a seed is not a new sample.
+
+- **F36 post-hoc win matrix and cross-play (3 seeds; [analysis](#f36-matrix-posthoc)):** across all RL pursuers, capture falls from 80.0% against E1 to 5.0% against E25, while pursuer OOB rises from 2.4% to 43.3% and timeout reaches 40.5%. Pursuer speed plateaus around 1.7 m/s from E11 onward as evader speed and flee alignment increase; this is consistent with harder evaders interacting with learned pursuer behavior, not evidence that evaders intentionally induce OOB. In F37's cross-play, F36 evaders are harder than F33 evaders for both F25 pursuers (J 0.255 vs 0.542) and F33 pursuers (0.266 vs 0.545).
 
 - **F28/F30/F31/F32 (evader survival sweep on the V-rules, one seed per arm; [section](#f32)):** raising survival from 0.5 to 1.0 lowers the gen 4-6 in-campaign diagonal from 0.847 to about 0.40, but survival 1.0-2.0 gives 0.396 / 0.557 / 0.408 / 0.403 with no monotone trend and larger swings between generations than between arms. No arm meets all of F32's targets T1-T5; by the registered stopping rule **V7 (survival 1.25) is taken forward** (3/5 met: upper 0.121, lower 0.981, capture share 0.78; misses diagonal 0.557 and gen 6 pursuer exit 0.156). The three-seed confirmation has not run.
 
@@ -90,7 +102,7 @@ One finding per bullet, 0.10 m unless marked; numbers are copied from the linked
 - RQ1 on a fixed pool: [D1 sampler](#d1) · [D1b duplicates](#d1b) · [D1c no floor](#d1c) · [D2 exploitability](#d2)
 - RQ2 opponent model: [A1a](#a1a) · [A1b](#a1b) · [A2a](#a2a) · [A2b](#a2b) · [A3a](#a3a) · [A3b](#a3b) · [A3c](#a3c) · [A3d](#a3d) · [A3e](#a3e) · [A3f](#a3f)
 - Final runs on a fixed pool: [F1](#f1) · [F2a](#f2a)
-- Self-play: [F2b / F2c](#f2) · [F3](#f3) ([transitivity](#f3-posthoc)) · [F4](#f4) · [F5](#f5) ([post-hoc](#f5-posthoc)) · [F6](#f6) · [F7](#f7) · [F6b](#f6b) · [F8](#f8) ([post-hoc](#f8-posthoc), [F8d](#f8d)) · [F9](#f9) · [F10](#f10) ([three seeds](#f10-seeds)) · [F11](#f11) · [F13](#f13) · [F14: generalization, exploitability and policy switches](#f14) · [F15: switch baseline](#f15-switch-baseline) · [F16: population methods under Roncero's rules](#f16) · [F17](#f17-roncero-acc) · [F18](#f18) · [F19](#f19) · [F20](#f20) · [F21](#f21) · [F23](#f23) · [F24](#f24) · [audit 2026-11-10](#audit-2026-11-10)
+- Self-play: [F2b / F2c](#f2) · [F3](#f3) ([transitivity](#f3-posthoc)) · [F4](#f4) · [F5](#f5) ([post-hoc](#f5-posthoc)) · [F6](#f6) · [F7](#f7) · [F6b](#f6b) · [F8](#f8) ([post-hoc](#f8-posthoc), [F8d](#f8d)) · [F9](#f9) · [F10](#f10) ([three seeds](#f10-seeds)) · [F11](#f11) · [F13](#f13) · [F14: generalization, exploitability and policy switches](#f14) · [F15: switch baseline](#f15-switch-baseline) · [F16: population methods under Roncero's rules](#f16) · [F17](#f17-roncero-acc) · [F18](#f18) · [F19](#f19) · [F20](#f20) · [F21](#f21) · [F23](#f23) · [F24](#f24) · [F31/F32](#f32) · [F34/F38 estimator](#f38) · [F39 head-to-head](#f39) · [F40 readout rules](#f40) · [F41 OPEN EPN](#f41) · [F35-F37 final evaluation](#f37) ([stage-23 re-analysis](#final-s23)) · [audit 2026-11-10](#audit-2026-11-10)
 
 <a id="synthesis"></a>
 
@@ -2555,6 +2567,551 @@ The registered "upper cells in evader generations 4-6" measure gives the same pa
 - **F17 fails T5.** Its diagonal wins are mostly not captures (capture share 0.41); its evaders win mainly by timeout (0.56-0.63 over 30 s). T5 is a thesis-specific target, not a property of Roncero's campaigns. V7 is more capture-driven (0.78).
 
 **Limits.** One seed per arm; F31's and F32's arms ran on the same seed, so they share initial conditions but not training noise. Amendment 1's confirmation step (V7 on seeds 100 and 200, decision on three-seed means) has not been run. Measures are in-campaign only. Per amendment 1, if the three-seed diagonal misses T1, the next lever is the pursuer's own exit cost, not a larger survival reward.
+
+<a id="f34"></a>
+<a id="f38"></a>
+
+## F34_estimator_v7 and F38_gru_estimator: estimator retraining and GRU basis (F34 done 2026-12-03 03:29, F38 done 14:00, F38b 14:34; offline)
+
+**Setup.** Recordings from F34: 16 training recordings (B2 = F33 and AMSPBH = F25 pursuers, seeds 0/100, stages 6/12/18/24) against 24 evaders (both families, seeds 0/100, stages 1-21 every fourth), and 4 test recordings (seed-200 pursuers, stages 12/24) against 29 evaders (all seed-200 evaders of both families plus the three F27 final evaders). val = 20 % of the training envs, held out from basis training. Error = mean |y - y_hat| (m/s) of the evader's velocity change over H = 10 steps, replayed through `OpponentAdapter`. Sources: `F34_estimator_v7/summary.md`, `F38_gru_estimator/{summary.md,pred_err.json,gate.json}`.
+
+| model | val | test | test, F27 evaders |
+|---|---|---|---|
+| zero (constant velocity) | 0.566 | 0.551 | |
+| finite-difference persistence | 0.212 | 0.198 | |
+| old F5 estimator, fixed / RLS | 0.219 / 0.197 | 0.205 / 0.187 | 0.231 (RLS) |
+| NF (F34, 1.5M-sample cap), fixed / RLS | 0.164 / 0.154 | 0.160 / 0.150 | 0.194 / 0.193 |
+| NF_full (no cap, 6.9M samples), fixed / RLS | 0.132 / 0.130 | 0.129 / 0.126 | 0.166 / 0.168 |
+| GRU, fixed / RLS | 0.117 / 0.116 | 0.116 / 0.114 | 0.153 / 0.155 |
+| GRU_cap (F38b: 1.5M-sample cap, 707 whole envs), fixed / RLS | 0.152 / 0.149 | 0.150 / 0.146 | 0.194 / 0.196 |
+
+- **F34's estimator beats the old F5 estimator** by 20-22 % on test, with or without RLS. Tuned RLS is delta 0.01 / forgetting 0.999 for every model.
+- **Data amount matters more than expected.** F34's scaling check (25 / 50 / 100 % of the 1.5M cap: 0.197 / 0.184 / 0.164 on val, readout fixed) had not levelled off; removing the cap (NF_full) lowers test error by another 16 % (NF+RLS 0.150 -> NF_full+RLS 0.126). F35 and F36 train with the capped F34 model.
+- **The GRU is better again, but by less than the F39 gate requires.** Chosen on val: GRU+RLS. Against the gate's reference NF_full+RLS: test 0.114 vs 0.126 (ratio 0.906; gate 0.90), F27 0.155 vs 0.168 (ratio 0.921; gate 0.90). **Gate: FAIL.** The user overrode the gate at 14:25: F39 runs with the GRU (readout fixed) and a V1-vs-V3 head-to-head picks F36's estimator ([plan F39 amendment 1](RESEARCH_PLAN.md#f39)). Step cost at 4096 envs is about equal (NF 2.6-3.0 ms, GRU 2.4-3.1 ms; estimated slowdown 0.9 %).
+- **At equal data the GRU's edge is small (F38b, added 14:34 at the user's request so F39 compares the network type at equal data).** Under F34's 1.5M cap: GRU_cap 0.150 vs NF 0.160 with the readout fixed (6 % lower; this is the V3 vs V1 setting), 0.146 vs 0.150 with RLS (3 %), and no difference on F27 (0.194 vs 0.194 fixed). The cap is applied to whole envs for the GRU and to windows for the MLP. F39 uses GRU_cap.
+- **The GRU's advantage is largest early in the episode** (test, RLS; steps 0-25 / 25-50 / 50-100 / 100+): NF_full 0.201 / 0.101 / 0.109 / 0.128, GRU 0.176 / 0.082 / 0.095 / 0.120. Its gain does not grow with episode length.
+- **RLS adds little once the basis is good**: 0.010 for NF, 0.003 for NF_full, 0.002 for the GRU on test. On the F27 evaders RLS gives nothing for any model (NF_full and GRU are slightly worse with it).
+
+**Limits.** Offline, open-loop errors on recorded trajectories; closed-loop value is only measured in F35-F37. One training seed per model. The GRU's validation loss was still falling at its last epoch (12; final epoch kept as registered), so its error is not at convergence. NF_full has the same network and epochs as NF; only the sample cap differs.
+
+<a id="f39"></a>
+
+## F39_v7_est_gru head-to-head: GRU (V3) vs MLP (V1), readout fixed (F39 done 2026-12-04 03:12, head-to-head 04:43)
+
+> **2026-12-08: the rerun is identical to the first run; the numbers below are final.** The rerun ([plan F39 amendment 3](RESEARCH_PLAN.md#f39); campaigns 12-07 11:33 to 12-08 03:55, F37 jobs to 20:09) reproduced the first run bit for bit:
+> - all 78 stage checkpoints (3 seeds x 26 stages), including those trained after the 12-07 crash and restart at stage 11;
+> - F37's six V3 exploiters and all 198 F37 evaluation files present in both runs;
+> - every number in F37's `results.json` and `posthoc.json` (the only additions are amendment 2's V1_live entries).
+>
+> Amendment 3 assumed Isaac is not bit-deterministic. It is, for these campaigns on this machine, so the rerun is a reproduction of the first run, not a new realisation. The first run stays in `F39_v7_est_gru/archive_run1_20261207/`. A new sample needs a new seed.
+
+**Setup.** F35's campaign setup with F38b's capped GRU in place of F34's MLP; RLS off in training and testing for both arms (`freeze=true`). Head-to-head = F37's switch test (F27 <-> B2 final evaders of the next seed, switch at 0.5-2.0 s, both directions) and F37's final-evader set (stage-23/25 evaders of F23, F24, F27, F25), stage-24 pursuers, 0.10 m. Score = mean over seeds of (post-switch J + final-set J) / 2 (registered 2026-12-03 14:25). Source: `F39_v7_est_gru/decision.json`; the evaluations are F37's files.
+
+| arm | seed 0 | seed 100 | seed 200 | mean score |
+|---|---|---|---|---|
+| V1 (MLP): post-switch J / final-set J | 0.732 / 0.632 | 0.571 / 0.623 | 0.621 / 0.631 | **0.635** |
+| V3 (GRU): post-switch J / final-set J | 0.242 / 0.398 | 0.615 / 0.581 | 0.464 / 0.490 | 0.465 |
+
+- **The MLP wins; F36 runs with the MLP + RLS, as originally registered.** V3 is lower on both measures in seeds 0 and 200; seed 100 is a tie (0.598 vs 0.597).
+- **The GRU's offline advantage did not carry over.** At equal data the GRU had 6 % lower open-loop error than the MLP (F38b), yet its self-play pursuers neutralise less. Seed 0 is the outlier (post-switch J 0.24). With three seeds the spread between seeds (0.32-0.60) is larger than the GRU-MLP difference in seed 100, so this is a decision rule result, not a tested effect. F37 evaluates V3 fully (exploiters, cross-campaign bank) for the record.
+- **Post-hoc diagnosis of the F39 win matrices (2026-12-04, user question; descriptive).** From the in-campaign evaluations (stage-k pursuer vs the newest evader, after training against it), J / timeout share per pursuer stage 14-24: F39 0.42 -> 0.05-0.23 with timeouts 0.42-0.91 in all three seeds; F35 enters the same regime in s0 (0.38 at stage 14, recovers to 0.95 at 18-20, ends 0.30) and s100 (ends 0.15, timeouts 0.82), not in s200 (ends 0.70). The failure mode is the evader surviving to the 15 s limit: in s100/s200 the final evaders fly at 1.95-1.98 m (ceiling 2.2 m) with the pursuer 0.2-0.3 m below (1.65-1.80 m); in F39 s0 the evader hovers slowly (0.68 m/s) 0.7 m from a pursuer that does not close. Pursuers keep beating early evaders (e1-e6 >= 0.88), so this is not forgetting. The GRU's prediction error does not explain it: in training it stays at 0.19-0.22 (F35 0.22-0.28), and offline it does not grow late in long episodes (GRU_cap test 0.153 at 500-800 steps vs 0.148 at 0-50; MLP 0.157 / 0.164). With 3 seeds per arm, F39 failing in 3/3 vs F35 in 2/3 does not establish a GRU effect. F37's cross-campaign bank (V1 vs F39 evaders, V3 vs F35 evaders) separates "harder evaders" from "weaker pursuers".
+
+<a id="f40"></a>
+
+## F40_readout_rules: readout adaptation rules on the learned basis (part A 2026-12-03 17:44, switch test 2026-12-04 05:03; offline, open-loop)
+
+**Setup.** See [plan](RESEARCH_PLAN.md#f40). Rules: fixed readout, RLS, Kalman filter (Neural-Fly without the tracking term), Bayesian readout + online changepoint detection (ALPaCA/MOCA), multiple-model bank over the per-evader heads (MMAE / fixed-share). Bases: F34's MLP recipe and F38b's capped GRU (retrained identically, heads saved; the MLP reproduces F34's errors exactly). Parameters chosen on F34's val envs. Switch test: two Isaac recordings made at F36's start (F35 s0's stage-24 pursuer, readout fixed, vs F27 s100 <-> F33 s100 final evaders, 1024 envs). Sources: `F40_readout_rules/summary.md` (registered grids), `summary_ext.md` (post-hoc extended grids, exploratory).
+
+Test error (m/s), registered grids:
+
+| basis | fixed | RLS | KF | changepoint | bank | bank on F27 (RLS) |
+|---|---|---|---|---|---|---|
+| MLP | 0.160 | 0.150 | 0.149 | 0.149 | 0.152 | 0.188 (0.193) |
+| GRU_cap | 0.150 | 0.146 | 0.146 | 0.146 | 0.147 | 0.191 (0.196) |
+
+Switch test, MLP, mean error by steps since the switch (registered grids):
+
+| direction, window | fixed | RLS | KF | changepoint | bank |
+|---|---|---|---|---|---|
+| F27 -> plain, 50 steps before | 0.183 | 0.180 | 0.178 | 0.177 | 0.171 |
+| F27 -> plain, 0-25 after | 0.266 | 0.266 | 0.265 | 0.263 | 0.260 |
+| F27 -> plain, 25-50 after | 0.246 | 0.238 | 0.238 | 0.234 | 0.242 |
+| F27 -> plain, 50-100 after | 0.196 | 0.199 | 0.199 | 0.195 | 0.191 |
+| plain -> F27, 50 steps before | 0.172 | 0.161 | 0.160 | 0.160 | 0.164 |
+| plain -> F27, 0-25 after | 0.235 | 0.241 | 0.242 | 0.240 | 0.233 |
+| plain -> F27, 25-50 after | 0.230 | 0.225 | 0.226 | 0.226 | 0.221 |
+| plain -> F27, 50-100 after | 0.270 | 0.274 | 0.276 | 0.272 | 0.265 |
+
+- **A switch raises the error by about 40-50 % for every rule (0.17-0.18 -> 0.23-0.27 in the first 0.5 s), and no rule removes the jump.** Differences between rules after a switch are 0.003-0.010, much smaller than the jump itself.
+- **RLS, the Kalman filter and changepoint detection are worse than the fixed readout in the first 0.5 s after a switch** in the plain -> F27 direction (0.240-0.242 vs 0.235): having adapted to the first evader, they start from the wrong readout. Changepoint detection (tuned hazard 1/25) does not detect the switch fast enough to undo this.
+- **The bank is best or near-best in 6 of 8 switch windows** and on the F27 evaders in part A. It is the only rule whose advantage is consistent, but it is small (0.002-0.012).
+- **Post-hoc extended grids (exploratory, `summary_ext.md`)** move each rule by at most 0.002 on test; bank still best on F27 (MLP 0.187, GRU 0.188 vs RLS 0.193 / 0.196).
+- **Interpretation.** On this data the readout rule is not where prediction quality is decided: the basis is (F38: data amount and architecture move test error by 0.02-0.04; rules by <= 0.003 on steady evaders). After a switch, the 0.2 s history needs about 0.5-1 s to reflect the new evader regardless of the readout.
+
+**Limits.** Open-loop; one recorded pursuer and one switch pair; one training seed per basis; some tuned values on a grid edge (see summary_ext.md).
+
+<a id="f41"></a>
+
+## F41_open_epn: OPEN's evader prediction network vs our estimators (done 2026-12-04 12:44; offline, open-loop)
+
+**Setup.** See [plan](RESEARCH_PLAN.md#f41). Replica of OPEN's `TP_net` (repo commit c1041e8: 1-layer LSTM 64, history 10 frames of [step, evader position, evader velocity, pursuer position], tanh output = next K evader positions, normalised), trained on F34's recordings with the same 1.5M-sample cap as our MLP, Adam 1e-4, 40 epochs (registered), final epoch kept. Errors at the prediction time on a common mask. Source: `F41_open_epn/summary.md`, `results.json`.
+
+Test set (position error in m at 1 / 5 / 10 steps ahead; velocity-change error over 10 steps in m/s):
+
+| predictor | pos 1 | pos 5 | pos 10 | dvel | dvel, F27 |
+|---|---|---|---|---|---|
+| constant velocity | 0.0008 | 0.0153 | 0.0579 | 0.550 | 0.615 |
+| OPEN EPN, K = 5 (as published) | 0.0215 | 0.0254 | — | — | — |
+| OPEN EPN, K = 11 | 0.0274 | 0.0206 | 0.0395 | 0.509 | 0.567 |
+| OPEN EPN, K = 11, normalised inputs | 0.0156 | 0.0126 | 0.0277 | 0.342 | 0.379 |
+| our MLP, fixed / RLS | 0.0004 / 0.0004 | 0.0045 / 0.0040 | 0.0160 / 0.0143 | 0.160 / 0.149 | 0.194 / 0.193 |
+| our GRU (capped), fixed / RLS | 0.0004 / 0.0004 | 0.0042 / 0.0040 | 0.0146 / 0.0139 | 0.150 / 0.146 | 0.194 / 0.196 |
+| our MLP bank | 0.0004 | 0.0043 | 0.0151 | 0.151 | 0.188 |
+
+- **Our estimators predict the evader 3-4x better than the EPN replica at every horizon** (5 steps: 0.004 vs 0.013-0.025 m; 10 steps: 0.014-0.016 vs 0.028-0.040 m; velocity change: 0.15 vs 0.34-0.51 m/s). The same holds on F27 and in every switch window (`summary.md`).
+- **The EPN as published is worse than constant velocity 1 and 5 steps ahead** (pos 1: 0.016-0.027 vs 0.0008 m). It regresses the evader's absolute position (normalised to the arena), so its error has a floor of about 1-2 cm even at one step, where extrapolating the known velocity is almost exact. Our estimator predicts the change from the current state and inherits constant velocity's accuracy at short horizons.
+- **Raw inputs hurt the EPN**: normalising the inputs (variant 3) lowers its errors by 30-40 %. Their input includes the raw step counter (0-750 here) and raw positions.
+- **Caveat: the EPN replica is not at convergence.** Validation MSE fell by another 20-30 % over the last 10 of 40 epochs (lr 1e-4, as theirs). OPEN co-trains it online over the whole RL run (their paper: over 2 billion samples), so this offline replica is likely undertrained relative to theirs; more training would narrow the gap at long horizons, but not the 1-step floor, which comes from predicting absolute positions.
+
+**Limits.** Offline and open-loop; OPEN's predictor is co-trained with the policy and used against a heuristic evader in their paper, which this comparison does not reproduce; 50 Hz instead of their 100 Hz (their step counts kept); one training seed.
+
+<a id="f37"></a>
+
+## F35/F36 campaigns and F37 final evaluation (F35 done 2026-12-03 15:17, F36 2026-12-04 16:35, F37 2026-12-05 09:28, F37 rerun + V1_live 2026-12-08 20:09; written up 2026-12-05, final 2026-12-08 KST; 3 seeds, 0.10 m, no registered predictions)
+
+> **2026-12-08: final.** F37's reruns after F39 amendment 3 (V3's full protocol and the 42 cross-bank batches with F39 evaders) reproduced the first run exactly ([F39](#f39)), so no number below changed. The rerun added amendment 2's V1_live condition (57 evaluations).
+
+**Setup.** See [plan F35-F37](RESEARCH_PLAN.md#f37). Stage-24 pursuers, seeds 0 / 100 / 200, V7 rules, Hedge on both roles, 26 x 50M:
+- B1 = F25 (AMSPBH, Roncero's rules); B2 = F33 (plain V7);
+- V1 = F35 (F34's MLP estimator, readout fixed); V3 = F39 (F38b's capped GRU, readout fixed);
+- V2 = F36 (F34's MLP + RLS live in training and testing; δ 0.01, λ 0.999), also evaluated with RLS frozen at evaluation (V2_frozen);
+- V1_full / V2_full = F35 / F36 pursuers with F38's uncapped MLP swapped in at evaluation only (amendment 2026-12-04; no retraining);
+- V1_live = F35 pursuers with F34's MLP and RLS live at evaluation only (δ 0.01, λ 0.999, as V2; amendment 2, 2026-12-07).
+
+All evaluations run in the V7 environment. 543 evaluation jobs (486 + 57 for V1_live) and 30 exploiters (one V7-rule and one Roncero-rule exploiter per B1 / B2 / V1 / V3 / V2 pursuer, 100M frames each; V2_frozen, V1_live and the _full swaps face their owner's exploiters). Sources: `F37_final_eval/{summary.md,results.json}` (registered analysis); `F37_final_eval/posthoc.{py,md,json}` (post-hoc and descriptive, not registered: in-campaign curves, in-training estimator error, outcome shares, switch by direction, bank by evader source, common-bank contrasts).
+
+Registered measures, mean over seeds:
+
+| condition | post-switch J | post-switch capture | exploitability (V7 exploiter) | exploitability (Roncero exploiter) | cross-bank J | final-set J |
+|---|---|---|---|---|---|---|
+| B1 | 0.566 | 0.358 | 0.827 | 0.792 | 0.378 | 0.503 |
+| B2 | 0.475 | 0.278 | 0.794 | 0.733 | 0.425 | 0.580 |
+| V1 | 0.641 | 0.519 | 0.780 | 0.727 | 0.539 | 0.629 |
+| V3 | 0.440 | 0.326 | 0.765 | 0.735 | 0.431 | 0.490 |
+| V2 | 0.652 | 0.509 | 0.692 | 0.715 | 0.580 | 0.629 |
+| V2_frozen | 0.654 | 0.510 | 0.698 | 0.728 | 0.581 | 0.627 |
+| V1_full | 0.680 | 0.557 | 0.738 | 0.729 | 0.568 | 0.677 |
+| V2_full | 0.719 | 0.575 | 0.677 | 0.690 | 0.624 | 0.678 |
+| V1_live | 0.640 | 0.515 | 0.777 | 0.708 | 0.540 | 0.635 |
+
+Paired contrasts, mean [seed 0 / 100 / 200]; the first four are primary. "Common bank" (post-hoc) is the cross-bank J difference over the evader families of neither compared arm (see the bank bullet below).
+
+| contrast | post-switch J | post-switch capture | exploitability V7 | exploitability Roncero | cross-bank J | common-bank J | final-set J |
+|---|---|---|---|---|---|---|---|
+| V2 - B2 | +0.177 [+0.01 / +0.38 / +0.14] | +0.231 [+0.03 / +0.45 / +0.22] | -0.103 [+0.18 / -0.26 / -0.23] | -0.018 [+0.11 / -0.30 / +0.13] | +0.154 [+0.17 / +0.19 / +0.11] | +0.105 [+0.13 / +0.14 / +0.05] | +0.049 [-0.04 / +0.11 / +0.07] |
+| V2 - V1 | +0.011 [-0.18 / +0.15 / +0.06] | -0.010 [-0.25 / +0.20 / +0.02] | -0.088 [-0.06 / -0.02 / -0.18] | -0.012 [-0.13 / +0.20 / -0.10] | +0.041 [+0.10 / +0.07 / -0.05] | -0.014 [+0.02 / -0.00 / -0.06] | -0.000 [-0.06 / +0.00 / +0.06] |
+| V2 - V2_frozen | -0.001 [+0.00 / +0.01 / -0.02] | -0.002 [-0.00 / +0.01 / -0.02] | -0.006 [-0.01 / +0.01 / -0.02] | -0.013 [-0.02 / +0.00 / -0.02] | -0.001 [-0.00 / -0.00 / +0.00] | +0.000 [-0.00 / -0.00 / +0.00] | +0.002 [+0.00 / +0.00 / +0.00] |
+| B2 - B1 | -0.090 [-0.03 / -0.19 / -0.05] | -0.080 [+0.02 / -0.15 / -0.11] | -0.032 [-0.18 / +0.06 / +0.02] | -0.059 [-0.05 / +0.14 / -0.26] | +0.047 [+0.14 / -0.05 / +0.05] | +0.029 [+0.10 / -0.05 / +0.04] | +0.077 [+0.15 / -0.08 / +0.16] |
+| V3 - V1 | -0.201 [-0.49 / +0.04 / -0.16] | -0.193 [-0.48 / +0.06 / -0.16] | -0.015 [-0.01 / +0.09 / -0.13] | +0.007 [-0.26 / +0.35 / -0.07] | -0.108 [-0.17 / +0.01 / -0.16] | -0.109 [-0.13 / -0.05 / -0.14] | -0.139 [-0.23 / -0.04 / -0.14] |
+| V1 - B2 | +0.166 [+0.19 / +0.23 / +0.07] | +0.242 [+0.27 / +0.25 / +0.20] | -0.015 [+0.24 / -0.24 / -0.04] | -0.006 [+0.25 / -0.50 / +0.23] | +0.114 [+0.07 / +0.11 / +0.16] | +0.048 [-0.02 / +0.05 / +0.11] | +0.049 [+0.03 / +0.11 / +0.01] |
+| V1_full - V1 | +0.039 [+0.05 / +0.00 / +0.06] | +0.038 [+0.06 / -0.01 / +0.06] | -0.042 [+0.01 / +0.00 / -0.13] | +0.001 [-0.01 / +0.03 / -0.02] | +0.030 [+0.03 / +0.02 / +0.04] | +0.030 [+0.03 / +0.02 / +0.04] | +0.048 [+0.06 / +0.04 / +0.05] |
+| V2_full - V2 | +0.066 [+0.09 / +0.06 / +0.05] | +0.067 [+0.09 / +0.06 / +0.06] | -0.015 [-0.02 / -0.03 / +0.01] | -0.025 [-0.02 / -0.02 / -0.04] | +0.044 [+0.04 / +0.04 / +0.05] | +0.049 [+0.05 / +0.04 / +0.06] | +0.049 [+0.05 / +0.04 / +0.04] |
+| V1_live - V1 | -0.001 [-0.01 / -0.01 / +0.02] | -0.004 [-0.02 / -0.01 / +0.01] | -0.003 [+0.01 / -0.01 / -0.01] | -0.019 [-0.01 / +0.03 / -0.08] | +0.001 [+0.00 / -0.00 / +0.00] | +0.001 [+0.00 / -0.00 / +0.00] | +0.006 [+0.01 / -0.00 / +0.01] |
+| V2 - V1_live | +0.012 [-0.17 / +0.16 / +0.05] | -0.006 [-0.23 / +0.21 / +0.00] | -0.085 [-0.07 / -0.01 / -0.17] | +0.007 [-0.12 / +0.17 / -0.03] | +0.040 [+0.10 / +0.08 / -0.05] | -0.014 [+0.02 / +0.00 / -0.07] | -0.006 [-0.07 / +0.00 / +0.05] |
+
+**Findings.**
+- **The learned estimator, not RLS, accounts for V2's gain over plain V7 self-play.**
+  - V2 - B2: post-switch J +0.177 and capture +0.231 are positive on all three seeds (J only +0.01 on seed 0); common-bank J +0.105 on all three; final-set J +0.049 on two of three.
+  - V1 - B2 (estimator, readout fixed) gives about the same switch gain: post-switch J +0.166 and capture +0.242, all three seeds; final-set J +0.049, all three seeds (+0.01 to +0.11); common-bank J +0.048, mixed.
+  - V2 - V1 (training with RLS) is mixed on every measure except V7-rule exploitability (-0.088, lower on all three seeds, -0.02 on seed 100). This answers the F35 question (yes, the estimator changes V7 self-play) and the F36 question (live RLS adds no consistent gain over the fixed readout).
+- **Updating RLS at test time does nothing.** V2 - V2_frozen is within ±0.013 on every measure, and switching RLS on at test time for pursuers trained without it (V1_live - V1, amendment 2) is within ±0.019. Amendment 2's registered predictions both **held**: (1) |V1_live - V1| ≤ 0.02 on post-switch J (-0.001), final-set J (+0.006) and common-bank J (+0.001); (2) V1_full - V1 > V1_live - V1 on final-set J on every seed (+0.062 vs +0.009, +0.036 vs -0.002, +0.045 vs +0.011). V2 - V1_live therefore repeats V2 - V1 (post-switch J +0.012, V7 exploitability -0.085, lower on all three seeds): what training with RLS changes is the policy, not the readout at test time. Consistent with F14 (-0.009), F17 (+0.004) and F24 (+0.005), and with F34/F40's offline result that RLS lowers prediction error by only 0.002-0.010.
+- **A more accurate estimate helps without retraining.** V2_full - V2 is positive on all three seeds for post-switch J (+0.066), cross-bank J (+0.044), common-bank J (+0.049) and final-set J (+0.049); V1_full - V1 is +0.03 to +0.05 with one seed at +0.00 on post-switch J. These are the most seed-consistent effects in F37. Offline, the swap lowers test error from 0.150 to 0.126 (MLP + RLS, F38). The policies were trained on the capped estimator's outputs, so this is the value of a better input at test time, not what retraining with it would give.
+- **Every pursuer is highly exploitable under V7.**
+  - Exploitability is 0.68-0.83 against the V7-rule exploiter and 0.69-0.79 against the Roncero-rule exploiter.
+  - Exploiters win mainly by surviving to the 15 s limit (timeout share 0.45-0.73), then by making the pursuer leave the arena (0.03-0.26); capture against exploiters is 0.02-0.15 (`posthoc.md` §3).
+  - No primary exploitability contrast has the same sign on all three seeds except V2 - V1 (V7 exploiter).
+  - V3's exploiters rely most on survival (timeout 0.70-0.73, pursuer exit 0.03).
+- **F37's cross-bank J is biased by bank composition; use the common bank or the final set.**
+  - Each pursuer's bank drops only its own campaign, so arms face different banks.
+  - The bank's evader families differ strongly in difficulty: every pursuer has J 0.20-0.52 against evaders from the estimator campaigns (V1, V3, V2) and 0.54-0.84 against B1 / B2 evaders (`posthoc.md` §5).
+  - On the common bank, V1 - B2 shrinks from +0.114 (all seeds) to +0.048 (mixed) and V2 - V1 flips from +0.041 to -0.014.
+  - V2's pursuers still neutralise more than B2's against every evader family (B1 0.780 vs 0.722; B2 0.751 vs 0.545; V1 0.457 vs 0.293; V3 0.437 vs 0.343; V2 0.424 vs 0.266).
+  - The final-evader set is the same for every arm except B1 (which drops F25), so final-set J needs no correction.
+- **Estimator campaigns produce harder evaders, which reverses the in-campaign ranking.**
+  - The evaders are plain in every arm, but in V1 / V3 / V2 they trained against estimator pursuers.
+  - In-campaign, the stage-k pursuer neutralises its newest evader (stage k - 1) at 0.713 (B2), 0.574 (V1), 0.458 (V2) and 0.244 (V3) over stages 14-24, the reverse of F37's order for B2 vs V1 / V2.
+  - In every arm, the next evader beats the pursuer it trained against: J 0.17-0.26 over stages 14-24.
+  - Forgetting does not explain this: stage-24 pursuers keep J 0.94-0.96 against evaders 1-11 (`posthoc.md` §1).
+  - B2's in-campaign advantage therefore reflects weaker evaders, not stronger pursuers.
+- **F39's late collapse is mainly a weaker pursuer, not harder evaders.**
+  - The F39 section asked this. V3's pursuers are below V1's against every evader family (e.g. B2 evaders 0.567 vs 0.783), and V3 - V1 on the common bank is -0.109, lower on all three seeds.
+  - V3's evaders are about as hard as V1's: the B2 pursuer gets 0.343 vs 0.293 against them, and V2 gets 0.437 vs 0.457.
+  - V3 - V1 final-set J is -0.139, lower on all three seeds.
+- **The switch test measures play against the second evader, not adaptation.**
+  - In every condition and direction, post-switch J is within -0.023 to +0.051 of the fixed-control J against the second evader alone; B1 has the largest gaps, +0.051 / +0.033. Examples: V2: F27 -> plain 0.735 vs 0.758, plain -> F27 0.570 vs 0.548; B2: 0.463 vs 0.453, 0.488 vs 0.480 (`posthoc.md` §4).
+  - No pursuer does worse after the switch than against the second evader alone, so arm differences in post-switch J are differences against those two evaders. The test cannot show a benefit from adapting.
+  - Caveat: post-switch shares count episodes alive at the switch; fixed controls count all episodes.
+- **B2 - B1 (V7 vs Roncero's rules, no estimator) is confounded on the switch test.**
+  - B1's plain switch evader is F25's final evader (its own family); the other arms use F33's. Its -0.090 post-switch J comes entirely from the F27 -> plain direction (B1 0.651 vs B2 0.463). With F27 as the second evader both are equal (0.480 vs 0.488).
+  - On common evaders, B2 - B1 is mixed: common bank +0.029, final set +0.077 (two of three seeds).
+- **The estimator's in-training error rises as evaders improve.**
+  - The logged training statistic `adapt_pred_err` (an EMA of the error norm; compare across arms, not with offline errors) rises from stages 2-12 to 14-24: V1 0.193 -> 0.277, V2 0.185 -> 0.258, V3 (GRU) 0.162 -> 0.192.
+  - F34's training data came from B2 / F25 evaders, so the late evaders of the estimator campaigns are outside it.
+  - The GRU's lower error again did not give a better pursuer.
+
+**Limits.** Three seeds per arm with no registered predictions, so all results are descriptive. "On all three seeds" is a sign count, not a test. Each pursuer is evaluated at stage 24 only, with one exploiter per rule. All results are at 0.10 m; estimator claims hold under V7 only (plan scope). The post-hoc analyses (common bank, family split, switch by direction, in-campaign curves) were done after seeing the registered results. The _full conditions swap the estimator at test time only. The in-campaign J values depend on each campaign's evaders and are not comparable across arms.
+
+<a id="final-s23"></a>
+
+## F37 stage-23 re-analysis and failure-penalized switch time (post-hoc, 2026-12-09 KST; 3 seeds; for [FINAL_RESULTS](FINAL_RESULTS.md))
+
+**Why.** User request (2026-12-09): FINAL_RESULTS reports the generalisation tests against stage-23 evaders only (F37 registered stages 23 + 25), and the switch test's failure-penalized time (F15's metric, never computed for F37). Re-analysis of F37's existing evaluation files; no new runs. Script: `scripts/experiments/thesis/final_results_figs.py`; output `final_results/final_results.json` (per seed) and the FINAL_RESULTS figures.
+
+**Definitions.**
+- *Cross bank:* stage-23 evaders of F25 / F33 / F35 / F39 / F36, the pursuer's own campaign excluded (14 evaders), equal weight per campaign.
+- *Final set:* stage-23 evaders of F23 / F24 / F27 / F25, own campaign excluded (12; 11 for AMSPBH), equal weight per campaign. F23 / F24 / F27 were trained under pre-V7 rules (V3 / V3b / V4), F25 under Roncero's.
+- *Common bank (new definition):* for a pursuer of seed s, the stage-23 evaders of all five cross-bank families from the other two seeds: the same 10 evaders for every pursuer of that seed; equal weight per family. It replaces the pairwise "families of neither arm" common bank of `posthoc.md` §6 for FINAL_RESULTS, because it gives one value per pursuer.
+- *AMSPBH evaders:* the two F25 stage-23 evaders of the other seeds (never the AMSPBH pursuer's own campaign), from the cross-bank files.
+- *Estimator w/ RLS evaders:* the two F36 stage-23 evaders of the other seeds, from the cross-bank files. This is the same F36 opponent set for every pursuer of a seed, unlike the cross-bank family split, which also includes the same-seed F36 evader for non-F36 pursuers.
+- *Failure-penalized time:* among episodes alive at the switch, the time from the switch to neutralisation (capture, evader crash or evader exit, as J); every other episode counts the remaining horizon (15 s minus the switch time). Mean over switch times, then directions, then seeds. The switch test itself is unchanged (stage-25 final evaders); post-switch J reproduces F37's registered values exactly (asserted).
+- Exploitability is unchanged from F37.
+
+Mean of 3 seeds (stage-24 pursuers, 0.10 m):
+
+| condition | post-switch J | post-switch capture | failure-penalized time (s) | exploitability, thesis-rule exploiter | exploitability, Roncero-rule exploiter | final-set J | cross-bank J | common-bank J | J vs AMSPBH evaders | capture vs AMSPBH evaders |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V2 | 0.652 | 0.509 | 6.88 | 0.692 | 0.715 | 0.662 | 0.594 | 0.595 | 0.795 | 0.701 |
+| V1 | 0.641 | 0.519 | 7.31 | 0.780 | 0.727 | 0.649 | 0.552 | 0.546 | 0.836 | 0.737 |
+| B2 | 0.475 | 0.278 | 9.45 | 0.794 | 0.733 | 0.607 | 0.441 | 0.450 | 0.760 | 0.585 |
+| B1 | 0.566 | 0.358 | 8.26 | 0.827 | 0.792 | 0.531 | 0.384 | 0.401 | 0.615 | 0.504 |
+| V3 | 0.440 | 0.326 | 9.37 | 0.765 | 0.735 | 0.511 | 0.440 | 0.435 | 0.761 | 0.671 |
+| V2_frozen | 0.654 | 0.510 | 6.82 | 0.698 | 0.728 | 0.662 | 0.595 | 0.597 | 0.800 | 0.706 |
+| V1_live | 0.640 | 0.515 | 7.40 | 0.777 | 0.708 | 0.655 | 0.552 | 0.547 | 0.836 | 0.739 |
+| V1_full | 0.680 | 0.557 | 6.86 | 0.738 | 0.729 | 0.695 | 0.581 | 0.574 | 0.862 | 0.769 |
+| V2_full | 0.719 | 0.575 | 6.06 | 0.677 | 0.690 | 0.708 | 0.636 | 0.635 | 0.808 | 0.714 |
+
+Switch test by switch time: post-switch J / failure-penalized time in seconds, averaging the two directions equally per seed and then averaging seeds. Each time conditions on episodes still alive at that switch; the remaining horizon for a failure also varies with switch time.
+
+| condition | 0.5 s | 1.0 s | 1.5 s | 2.0 s |
+|---|---|---|---|---|
+| V2 | 0.653 / 7.48 | 0.665 / 6.74 | 0.658 / 6.52 | 0.634 / 6.80 |
+| V1 | 0.642 / 7.86 | 0.651 / 7.28 | 0.650 / 6.94 | 0.621 / 7.14 |
+| B2 | 0.465 / 10.31 | 0.481 / 9.57 | 0.485 / 9.06 | 0.470 / 8.88 |
+| B1 | 0.540 / 9.24 | 0.565 / 8.45 | 0.581 / 7.83 | 0.577 / 7.50 |
+
+Switch test by direction: post-switch J / failure-penalized time in seconds, averaging switch times equally per seed and then averaging seeds. Plain refers to the F33 evader for V2, V1 and B2, and the F25 evader for B1; the other evader is the F27 final evader.
+
+| condition | F27 → Plain / F25 | Plain / F25 → F27 |
+|---|---|---|
+| V2 | 0.735 / 5.68 | 0.570 / 8.09 |
+| V1 | 0.757 / 6.00 | 0.525 / 8.61 |
+| B2 | 0.463 / 9.36 | 0.488 / 9.55 |
+| B1 | 0.651 / 6.97 | 0.480 / 9.54 |
+
+Against AMSPBH stage-23 evaders, mean evader outcome flag rates over the two other-seed opponents and then the three pursuer seeds:
+
+| condition | evader exit | evader crash |
+|---|---:|---:|
+| V2 | 0.083 | 0.011 |
+| V1 | 0.085 | 0.015 |
+| B2 | 0.154 | 0.022 |
+| B1 | 0.099 | 0.012 |
+
+Outcome flags can co-occur; J counts the union of capture, evader exit and evader crash, not the sum of their rates.
+
+Against Estimator w/ RLS stage-23 evaders: J / capture / timeout / pursuer exit or crash (summed) rates, equally averaged over the two other-seed opponents per pursuer seed and then over pursuer seeds. These F36 evaders use plain observations, but trained against pursuers with the estimator and RLS.
+
+| condition | mean | seed 0 | seed 100 | seed 200 |
+|---|---|---|---|---|
+| V2 | 0.452 / 0.292 / 0.293 / 0.257 | 0.648 / 0.559 / 0.033 / 0.321 | 0.441 / 0.277 / 0.382 / 0.179 | 0.266 / 0.038 / 0.464 / 0.271 |
+| V1 | 0.252 / 0.147 / 0.370 / 0.379 | 0.249 / 0.183 / 0.106 / 0.647 | 0.220 / 0.090 / 0.702 / 0.079 | 0.288 / 0.168 / 0.303 / 0.412 |
+| B2 | 0.253 / 0.139 / 0.305 / 0.444 | 0.362 / 0.275 / 0.033 / 0.608 | 0.214 / 0.080 / 0.451 / 0.338 | 0.184 / 0.061 / 0.431 / 0.386 |
+| B1 | 0.246 / 0.093 / 0.368 / 0.388 | 0.208 / 0.113 / 0.199 / 0.594 | 0.318 / 0.109 / 0.411 / 0.275 | 0.212 / 0.057 / 0.495 / 0.294 |
+
+J against stage-23 evaders by source family (the two other-seed evaders per family, then mean of 3 pursuer seeds; same opponents for every pursuer of a seed):
+
+| pursuer | F36 (Est. w/ RLS) | F35 (Est. w/o RLS) | F33 (Plain) | F25 (AMSPBH) |
+|---|---|---|---|---|
+| V2 | 0.452 | 0.494 | 0.771 | 0.795 |
+| V1 | 0.252 | 0.395 | 0.824 | 0.836 |
+| B2 | 0.253 | 0.292 | 0.599 | 0.760 |
+| B1 | 0.246 | 0.317 | 0.533 | 0.615 |
+
+In-campaign: each campaign's final stage-24 pursuer against its own campaign's evaders by evader stage (from `db/matchups.json`; mean of 3 seeds; the evader sets differ by campaign, so this is not a cross-campaign test). J / capture / timeout:
+
+| condition | stage 1 | 3 | 5 | 7 | 9 | 11 | 13 | 15 | 17 | 19 | 21 | 23 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| V2 J | 0.95 | 0.99 | 0.99 | 0.97 | 0.93 | 0.88 | 0.80 | 0.67 | 0.62 | 0.57 | 0.43 | 0.39 |
+| V1 J | 0.95 | 0.94 | 0.99 | 0.97 | 0.96 | 0.91 | 0.93 | 0.90 | 0.86 | 0.67 | 0.54 | 0.38 |
+| B2 J | 0.98 | 0.96 | 0.97 | 0.94 | 0.95 | 0.88 | 0.91 | 0.89 | 0.87 | 0.75 | 0.67 | 0.57 |
+| B1 J | 0.95 | 0.99 | 0.99 | 0.98 | 0.98 | 0.98 | 0.96 | 0.97 | 0.91 | 0.90 | 0.90 | 0.51 |
+| V2 capture | 0.72 | 0.98 | 0.98 | 0.93 | 0.88 | 0.74 | 0.62 | 0.56 | 0.51 | 0.35 | 0.29 | 0.29 |
+| V1 capture | 0.73 | 0.82 | 0.98 | 0.90 | 0.90 | 0.86 | 0.87 | 0.83 | 0.76 | 0.55 | 0.43 | 0.30 |
+| B2 capture | 0.82 | 0.86 | 0.88 | 0.79 | 0.83 | 0.81 | 0.88 | 0.84 | 0.81 | 0.67 | 0.56 | 0.43 |
+| B1 capture | 0.49 | 0.95 | 0.97 | 0.95 | 0.96 | 0.97 | 0.91 | 0.95 | 0.83 | 0.82 | 0.83 | 0.43 |
+| V2 timeout | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.01 | 0.08 | 0.26 | 0.30 | 0.35 | 0.47 | 0.50 |
+| V1 timeout | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.01 | 0.04 | 0.08 | 0.26 | 0.41 | 0.56 |
+| B2 timeout | 0.00 | 0.00 | 0.00 | 0.02 | 0.00 | 0.05 | 0.05 | 0.06 | 0.06 | 0.17 | 0.26 | 0.34 |
+| B1 timeout | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.01 | 0.01 | 0.02 | 0.39 |
+
+Paired contrasts, mean over seeds; * = same sign on all three seeds.
+
+| contrast | post-switch J | post-switch capture | failure-penalized time (s) | exploitability, thesis-rule exploiter | exploitability, Roncero-rule exploiter | final-set J | cross-bank J | common-bank J | J vs AMSPBH evaders | capture vs AMSPBH evaders |
+|---|---|---|---|---|---|---|---|---|---|---|
+| V2 - B2 | +0.177* | +0.231* | -2.57* | -0.103 | -0.018 | +0.055 | +0.153* | +0.145* | +0.035 | +0.116* |
+| V1 - B2 | +0.166* | +0.242* | -2.15* | -0.015 | -0.006 | +0.042 | +0.111* | +0.096* | +0.076 | +0.152 |
+| V2 - V1 | +0.011 | -0.010 | -0.42 | -0.088* | -0.012 | +0.013 | +0.041 | +0.049 | -0.041 | -0.035 |
+| B2 - B1 | -0.090* | -0.080 | +1.20* | -0.032 | -0.059 | +0.076 | +0.057 | +0.049 | +0.146* | +0.081 |
+| V2 - B1 | +0.087 | +0.151* | -1.37* | -0.135 | -0.077 | +0.131* | +0.210* | +0.194* | +0.180* | +0.197* |
+| V1 - B1 | +0.076* | +0.161* | -0.95* | -0.047 | -0.065 | +0.118* | +0.168* | +0.145* | +0.222* | +0.233* |
+| V3 - V1 | -0.201 | -0.193 | +2.06 | -0.015 | +0.007 | -0.138* | -0.112* | -0.111 | -0.075* | -0.066 |
+| V2 - V2_frozen | -0.001 | -0.002 | +0.07 | -0.006 | -0.013 | -0.000 | -0.001 | -0.002 | -0.005 | -0.004 |
+| V1_live - V1 | -0.001 | -0.004 | +0.10* | -0.003 | -0.019 | +0.005 | +0.000 | +0.001 | -0.000 | +0.002 |
+| V1_full - V1 | +0.039* | +0.038 | -0.45 | -0.042 | +0.001 | +0.045* | +0.029* | +0.028* | +0.026 | +0.032 |
+| V2_full - V2 | +0.066* | +0.067* | -0.83* | -0.015 | -0.025* | +0.046* | +0.042* | +0.039* | +0.013* | +0.013* |
+
+Outcome shares (pursuer view; capture / evader crash / evader exit / pursuer crash / pursuer exit / timeout):
+
+| condition | vs thesis-rule exploiter | common bank |
+|---|---|---|
+| V2 | 0.122 / 0.002 / 0.185 / 0.002 / 0.221 / 0.471 | 0.482 / 0.015 / 0.099 / 0.050 / 0.226 / 0.134 |
+| V1 | 0.052 / 0.005 / 0.164 / 0.002 / 0.211 / 0.568 | 0.440 / 0.015 / 0.092 / 0.033 / 0.240 / 0.186 |
+| B2 | 0.094 / 0.005 / 0.107 / 0.021 / 0.154 / 0.621 | 0.297 / 0.020 / 0.134 / 0.022 / 0.297 / 0.234 |
+| B1 | 0.042 / 0.005 / 0.126 / 0.001 / 0.220 / 0.608 | 0.254 / 0.015 / 0.132 / 0.022 / 0.290 / 0.290 |
+| V3 | 0.121 / 0.010 / 0.105 / 0.003 / 0.030 / 0.732 | 0.326 / 0.014 / 0.096 / 0.047 / 0.257 / 0.266 |
+
+Cross bank by evader family (stage 23; own campaign excluded, so a pursuer meets its own family's other two seeds):
+
+| pursuer | F25 (AMSPBH) | F33 (Plain) | F35 (Est. w/o RLS) | F39 (GRU) | F36 (Est. w/ RLS) |
+|---|---|---|---|---|---|
+| V2 | 0.799 | 0.768 | 0.452 | 0.450 | 0.452 |
+| V1 | 0.826 | 0.819 | 0.395 | 0.423 | 0.246 |
+| B2 | 0.752 | 0.599 | 0.279 | 0.361 | 0.268 |
+| B1 | 0.615 | 0.570 | 0.303 | 0.268 | 0.242 |
+| V3 | 0.762 | 0.592 | 0.267 | 0.346 | 0.203 |
+| V2_frozen | 0.804 | 0.760 | 0.459 | 0.446 | 0.463 |
+| V1_live | 0.823 | 0.805 | 0.393 | 0.432 | 0.255 |
+| V1_full | 0.850 | 0.844 | 0.417 | 0.470 | 0.269 |
+| V2_full | 0.815 | 0.816 | 0.513 | 0.511 | 0.467 |
+
+In-training estimator error (`adapt_pred_err`, last 10 logged values per pursuer stage, mean of 3 seeds; from `posthoc.json`):
+
+| arm | P0 | P2 | P4 | P6 | P8 | P10 | P12 | P14 | P16 | P18 | P20 | P22 | P24 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| V1 | 0.311 | 0.151 | 0.165 | 0.168 | 0.195 | 0.238 | 0.237 | 0.244 | 0.252 | 0.276 | 0.313 | 0.289 | 0.290 |
+| V2 | 0.261 | 0.135 | 0.131 | 0.156 | 0.197 | 0.240 | 0.248 | 0.263 | 0.248 | 0.254 | 0.245 | 0.265 | 0.276 |
+| V3 | 0.309 | 0.122 | 0.131 | 0.119 | 0.170 | 0.208 | 0.225 | 0.200 | 0.205 | 0.203 | 0.189 | 0.178 | 0.179 |
+
+**Reading.**
+- Stage-23-only pools keep every ranking of F37's stages-23/25 pools: Estimator w/ RLS > Estimator w/o RLS > Plain > AMSPBH on final set, cross bank and common bank.
+- Both estimator arms beat Plain on the common bank on all three seeds (+0.145 with RLS, +0.096 without) and are 2.2-2.6 s faster after the switch (all seeds). V2 - V1 is +0.049 on the common bank but mixed across seeds; its only same-sign difference is thesis-rule exploitability (-0.088).
+- Every thesis-rule pursuer beats the AMSPBH pursuer against AMSPBH's own evaders (J +0.146 to +0.222), each on all three seeds.
+- The new common bank differs from `posthoc.md` §6 (pairwise families of neither arm): there V2 - V1 was -0.014; the sign depends on which families enter, so V2 vs V1 on generalisation is a tie.
+
+
+<a id="f37-apf"></a>
+
+### F37 amendment 3: APF evader (2026-12-09 KST; 27 evaluations; post-hoc, no predictions)
+
+Every F37 condition's stage-24 pursuer against Sanchez Roncero et al.'s APF evader (scripted `apf_evader`; tracked without velocity feed-forward and at a constant heading, see [plan F37 amendment 3](RESEARCH_PLAN.md#f37)). F37's pool-job setup, 36,187-60,003 episodes per evaluation. Source: `F37_final_eval/evals/{cond}_s{seed}_apf.json`, aggregated in `final_results/final_results.json`. Mean of 3 seeds; outcome shares can co-occur.
+
+| condition | J | capture | evader crash | evader exit | pursuer crash | pursuer exit | timeout |
+|---|---|---|---|---|---|---|---|
+| V2 | 0.955 | 0.794 | 0.105 | 0.058 | 0.036 | 0.012 | 0.000 |
+| V1 | 0.957 | 0.758 | 0.125 | 0.077 | 0.026 | 0.009 | 0.009 |
+| B2 | 0.962 | 0.729 | 0.140 | 0.096 | 0.024 | 0.015 | 0.001 |
+| B1 | 0.976 | 0.795 | 0.114 | 0.068 | 0.017 | 0.007 | 0.001 |
+| V3 | 0.937 | 0.741 | 0.123 | 0.076 | 0.034 | 0.011 | 0.021 |
+| V2_frozen | 0.943 | 0.767 | 0.111 | 0.068 | 0.042 | 0.011 | 0.006 |
+| V1_live | 0.966 | 0.785 | 0.118 | 0.066 | 0.025 | 0.011 | 0.000 |
+| V1_full | 0.954 | 0.746 | 0.128 | 0.082 | 0.029 | 0.009 | 0.010 |
+| V2_full | 0.952 | 0.789 | 0.105 | 0.059 | 0.037 | 0.013 | 0.000 |
+
+Paired contrasts (* = same sign on all three seeds):
+
+| contrast | J | capture |
+|---|---|---|
+| V2 - B2 | -0.008 | +0.065 |
+| V1 - B2 | -0.005 | +0.029 |
+| V2 - V1 | -0.003 | +0.036* |
+| B2 - B1 | -0.013 | -0.066* |
+| V2 - B1 | -0.021* | -0.001 |
+| V1 - B1 | -0.018* | -0.037* |
+| V3 - V1 | -0.020* | -0.017* |
+| V2 - V2_frozen | +0.011* | +0.027* |
+| V1_live - V1 | +0.009* | +0.027* |
+| V1_full - V1 | -0.004* | -0.012* |
+| V2_full - V2 | -0.003* | -0.004* |
+
+**Reading.**
+- The APF evader does not separate the variants: every pursuer neutralises it in 0.937-0.976 of episodes, and J differs by at most 0.021 between the four main variants. AMSPBH is highest (0.976; both estimator variants lower on all seeds, -0.018 / -0.021).
+- On capture, Estimator w/ RLS (0.794) and AMSPBH (0.795) are level; Estimator w/o RLS is 0.036 below Estimator w/ RLS (all seeds) and Plain 0.066 below AMSPBH (all seeds).
+- The evader still fails on its own in 0.16-0.24 of episodes (crash + exit), close to the tuned scripted flee evader in the smoke tests, so capture is the more informative measure here.
+- Scripted evaders are easy for every learned pursuer; the variant differences of F37 appear only against learned evaders.
+
+<a id="f36-matrix-posthoc"></a>
+
+## F36 win matrix, movement and cross-play post-hoc (added 2026-12-07; 3 seeds)
+
+**Scope.** These are descriptive analyses of F36 seeds 0 / 100 / 200, added after the original F37 report. Outcome percentages pool raw episode counts across the three seeds. They are event rates, not mutually exclusive shares: multiple flags can occur in an episode, so a row may sum above 100%. The full matrix uses every available RL pursuer for each evader stage; because P0 was not evaluated against E1, that row has 12 rather than 13 pursuer stages per seed. The two adjacent-stage views are different matchups: E_k vs P_(k-1) and P_k vs E_(k-1). Sources: the F36 `db/{pursuer_pool,evader_pool,matchups}.json` files and training logs.
+
+Outcome columns are capture / pursuer OOB / pursuer crash / timeout / evader OOB / evader crash.
+
+### All RL pursuers vs each evader stage
+
+| Evader | Episodes | Capture | P OOB | P crash | Timeout | E OOB | E crash |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| E1 | 641,571 | 80.0% | 2.4% | 0.4% | 0.0% | 17.4% | 0.5% |
+| E3 | 523,813 | 91.4% | 0.6% | 0.4% | 6.2% | 1.3% | 0.2% |
+| E5 | 438,063 | 90.2% | 0.6% | 0.5% | 6.9% | 1.6% | 0.2% |
+| E7 | 309,612 | 82.5% | 5.0% | 2.0% | 6.3% | 3.7% | 0.8% |
+| E9 | 233,092 | 75.7% | 8.7% | 2.3% | 8.3% | 4.3% | 1.0% |
+| E11 | 172,522 | 65.0% | 12.7% | 2.6% | 10.4% | 8.5% | 1.3% |
+| E13 | 103,656 | 41.7% | 21.1% | 2.1% | 19.4% | 14.9% | 1.2% |
+| E15 | 77,308 | 24.5% | 26.1% | 1.1% | 37.3% | 10.5% | 0.9% |
+| E17 | 70,560 | 19.6% | 29.0% | 1.0% | 38.8% | 11.0% | 0.9% |
+| E19 | 67,411 | 14.3% | 33.9% | 0.6% | 35.4% | 15.5% | 0.6% |
+| E21 | 65,269 | 12.4% | 39.4% | 0.4% | 34.0% | 13.5% | 0.5% |
+| E23 | 56,336 | 10.5% | 39.1% | 0.6% | 40.1% | 9.4% | 0.5% |
+| E25 | 50,689 | 5.0% | 43.3% | 0.5% | 40.5% | 10.4% | 0.5% |
+
+### The newest evader vs its immediately previous pursuer (E_k vs P_(k-1))
+
+E1 has no P0 matchup in the recorded matrix; it was evaluated against scripted pursuers. Percentages below are pooled across the three seed-specific matchups.
+
+| Matchup | Episodes | Capture | P OOB | P crash | Timeout | E OOB | E crash |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| E3 vs P2 | 19,154 | 12.6% | 1.2% | 0.6% | 79.6% | 5.9% | 0.2% |
+| E5 vs P4 | 13,255 | 15.2% | 6.4% | 1.3% | 68.3% | 7.4% | 1.5% |
+| E7 vs P6 | 24,087 | 55.7% | 23.9% | 11.2% | 1.3% | 6.2% | 2.5% |
+| E9 vs P8 | 19,140 | 59.2% | 20.5% | 3.9% | 9.6% | 5.7% | 1.7% |
+| E11 vs P10 | 18,570 | 72.1% | 9.9% | 2.4% | 5.6% | 9.3% | 1.4% |
+| E13 vs P12 | 8,954 | 34.8% | 25.8% | 1.6% | 17.1% | 20.4% | 1.1% |
+| E15 vs P14 | 7,373 | 10.7% | 50.0% | 1.1% | 26.6% | 10.9% | 1.1% |
+| E17 vs P16 | 4,614 | 10.4% | 16.4% | 1.6% | 57.7% | 13.4% | 0.7% |
+| E19 vs P18 | 4,167 | 6.1% | 12.1% | 0.4% | 57.9% | 23.1% | 0.5% |
+| E21 vs P20 | 3,764 | 4.4% | 10.9% | 0.2% | 60.7% | 23.5% | 0.3% |
+| E23 vs P22 | 3,833 | 7.0% | 28.8% | 0.4% | 53.9% | 9.9% | 0.2% |
+| E25 vs P24 | 3,474 | 6.9% | 27.1% | 0.2% | 54.5% | 11.1% | 0.3% |
+
+### Each pursuer vs the evader from the preceding generation (P_k vs E_(k-1))
+
+| Matchup | Episodes | Capture | P OOB | P crash | Timeout | E OOB | E crash |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| P2 vs E1 | 207,874 | 82.4% | 1.4% | 0.6% | 0.0% | 16.0% | 0.3% |
+| P4 vs E3 | 93,454 | 96.8% | 0.9% | 0.5% | 0.0% | 1.6% | 0.4% |
+| P6 vs E5 | 78,564 | 97.9% | 0.2% | 0.7% | 0.0% | 0.8% | 0.4% |
+| P8 vs E7 | 46,246 | 94.2% | 1.9% | 1.3% | 0.0% | 2.2% | 0.6% |
+| P10 vs E9 | 34,046 | 92.5% | 2.9% | 1.2% | 0.0% | 2.9% | 0.8% |
+| P12 vs E11 | 21,105 | 83.4% | 5.3% | 1.5% | 1.2% | 7.8% | 1.2% |
+| P14 vs E13 | 10,736 | 66.2% | 11.4% | 1.6% | 6.2% | 13.8% | 1.3% |
+| P16 vs E15 | 5,666 | 29.8% | 15.5% | 1.3% | 40.1% | 12.7% | 0.8% |
+| P18 vs E17 | 4,789 | 20.4% | 8.2% | 1.9% | 50.3% | 17.7% | 1.7% |
+| P20 vs E19 | 4,124 | 7.9% | 8.5% | 0.4% | 59.5% | 23.4% | 0.5% |
+| P22 vs E21 | 5,770 | 44.4% | 12.2% | 0.3% | 28.3% | 15.2% | 0.2% |
+| P24 vs E23 | 6,077 | 53.9% | 12.2% | 0.2% | 26.6% | 7.2% | 0.1% |
+
+### E25 vs every pursuer stage
+
+This is the seed-pooled stage-25 matchup table requested separately; it complements, rather than replaces, the all-stage matrix.
+
+| Matchup | Episodes | Capture | P OOB | P crash | Timeout | E OOB | E crash |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| P0 vs E25 | 6,374 | 0.4% | 83.4% | 0.4% | 12.9% | 2.9% | 0.1% |
+| P2 vs E25 | 3,545 | 2.0% | 39.5% | 0.4% | 49.8% | 8.0% | 0.3% |
+| P4 vs E25 | 4,359 | 2.9% | 58.3% | 0.3% | 27.6% | 9.7% | 1.4% |
+| P6 vs E25 | 3,991 | 6.7% | 48.9% | 0.8% | 31.5% | 11.9% | 0.8% |
+| P8 vs E25 | 3,535 | 8.3% | 34.6% | 0.9% | 43.8% | 11.6% | 1.0% |
+| P10 vs E25 | 3,859 | 9.9% | 38.1% | 1.1% | 34.5% | 15.7% | 1.2% |
+| P12 vs E25 | 3,928 | 6.7% | 45.5% | 0.4% | 35.7% | 11.0% | 0.7% |
+| P14 vs E25 | 4,802 | 4.5% | 57.2% | 0.3% | 27.8% | 10.3% | 0.3% |
+| P16 vs E25 | 3,287 | 4.9% | 28.4% | 0.2% | 56.6% | 9.6% | 0.3% |
+| P18 vs E25 | 3,211 | 6.9% | 18.8% | 0.5% | 58.7% | 15.0% | 0.2% |
+| P20 vs E25 | 3,039 | 4.9% | 11.1% | 0.2% | 70.2% | 13.5% | 0.2% |
+| P22 vs E25 | 3,285 | 3.3% | 20.6% | 0.4% | 63.9% | 11.6% | 0.3% |
+| P24 vs E25 | 3,474 | 6.9% | 27.1% | 0.2% | 54.5% | 11.1% | 0.3% |
+
+### Movement and the pursuer-OOB increase
+
+Episode-weighted behavior descriptors pool every available RL pursuer matchup against each evader stage. `P speed` is the pursuer-subject descriptor; `toward alignment` is the negative of its `flee_cos`. The approach component is the product of those two stage means, a rough proxy rather than the exact mean radial closing speed. `E radius` is horizontal distance from the arena centre.
+
+| Evader stage | P speed (m/s) | Toward alignment | Approx. approach component (m/s) | E speed (m/s) | E flee alignment | E radius (m) |
+|---:|---:|---:|---:|---:|---:|---:|
+| E1 | 1.150 | 0.640 | 0.736 | 1.016 | -0.107 | 1.071 |
+| E3 | 1.378 | 0.699 | 0.963 | 0.927 | 0.012 | 1.175 |
+| E5 | 1.407 | 0.735 | 1.033 | 0.788 | 0.092 | 1.211 |
+| E7 | 1.559 | 0.717 | 1.117 | 0.982 | 0.330 | 1.338 |
+| E9 | 1.665 | 0.710 | 1.182 | 1.149 | 0.368 | 1.327 |
+| E11 | 1.709 | 0.702 | 1.200 | 1.307 | 0.411 | 1.345 |
+| E13 | 1.680 | 0.691 | 1.161 | 1.475 | 0.494 | 1.367 |
+| E15 | 1.725 | 0.710 | 1.225 | 1.619 | 0.519 | 1.395 |
+| E17 | 1.697 | 0.704 | 1.196 | 1.571 | 0.542 | 1.420 |
+| E19 | 1.710 | 0.708 | 1.211 | 1.572 | 0.545 | 1.466 |
+| E21 | 1.667 | 0.703 | 1.171 | 1.511 | 0.535 | 1.474 |
+| E23 | 1.647 | 0.697 | 1.148 | 1.506 | 0.539 | 1.434 |
+| E25 | 1.670 | 0.704 | 1.176 | 1.530 | 0.559 | 1.426 |
+
+- **Later evaders are harder, but the pursuer does not keep getting faster.** Pursuer speed rises from 1.15 m/s against E1 to about 1.7 m/s by E11 and then plateaus. Evader speed and flee alignment rise over the same period; mean radius increases more modestly. In the E25-vs-all-pursuers table, capture is only 0.4-9.9% and timeout / pursuer OOB dominate.
+- **This does not show that evaders intentionally make the pursuer leave the arena.** The V7 reward gives no special reward for an opponent OOB: own OOB/crash is penalized, while opponent OOB/crash is terminal-neutral. A timeout has zero terminal reward for both roles; the evader does receive +1.25 per step of survival. The OOB trend can therefore be an indirect result of trajectories and pursuit control, not an explicit OOB bonus. The data are descriptive and do not identify a causal mechanism.
+- **No timeout-specific pursuer penalty exists.** The pursuer does not receive a separate terminal penalty just because the evader survives to the time limit; the timeout terminal reward is zero. The evader's per-step survival reward continues until the episode ends.
+
+### Opponent sampling and interpretation
+
+F36 uses Hedge on both roles, with shared `gamma=0.7` and `eta=2`:
+
+`p_i = gamma/N + (1 - gamma) * c_i^eta / sum_j(c_j^eta)`.
+
+The pursuer's challenge is `c_i = 1 - J_i`; the evader's is `c_i = J_i`. The scripted bootstrap pools are uniform (four evaders at 25% for pursuer stage 0; two pursuers at 50% for evader stage 1); later pools are RL-only. Opponents are assigned per environment at stage start and remain fixed during the stage. `uniform_mix=1.0` is separate and affects the default sampler, not Hedge, so it does not make the F36 Hedge distribution uniform.
+
+### F37 cross-play and exploitability
+
+Family-split J from F37's cross bank (`F37_final_eval/posthoc.md` §5; final, the F39 rerun left it unchanged): per pursuer seed, the mean over the family's three source campaigns (equal weight) of J against their stage-23 / 25 evaders; then the mean over pursuer seeds. Corrected 2026-12-08: the F33-vs-F36 row previously read 0.294 [0.333 / 0.318 / 0.232], which does not match the evaluation files; the other rows differed only by rounding.
+
+| Pursuer family | Evader family | Mean J | Seed 0 / 100 / 200 |
+|---|---|---:|---|
+| F36 | F25 | 0.780 | 0.742 / 0.826 / 0.772 |
+| F33 | F25 | 0.722 | 0.793 / 0.699 / 0.674 |
+| F25 | F36 | 0.255 | 0.214 / 0.287 / 0.264 |
+| F25 | F33 | 0.542 | 0.486 / 0.647 / 0.492 |
+| F33 | F36 | 0.266 | 0.332 / 0.278 / 0.188 |
+| F33 | F33 | 0.545 | 0.648 / 0.429 / 0.557 |
+
+- Late F36 evaders are harder than F33 evaders for both F25 pursuers (0.255 vs 0.542) and F33 pursuers (0.266 vs 0.545), on every pursuer seed. F36 pursuers score higher than F33 pursuers against F25 evaders on average (+0.058), but the seed direction is mixed; this is not a seed-consistent pursuer improvement.
+- The V7-exploiter exploitability is 0.692 for F36 vs 0.794 for F33. The average favors F36, but the paired seed differences are mixed. Each pursuer faced one trained exploiter, so this is a finite-exploiter probe, not an optimal exploitability bound; both remain substantially exploitable.
+
+### In-training estimator-error statistic by pursuer stage
+
+The table averages the last 10 logged `train/stats.adapt_pred_err` values per seed at each pursuer stage, then takes an equal-weight mean across seeds. The statistic is a running per-environment EMA, not an offline validation metric.
+
+| Pursuer stage | Seed 0 | Seed 100 | Seed 200 | Mean |
+|---:|---:|---:|---:|---:|
+| P0 | 0.278 | 0.252 | 0.253 | 0.261 |
+| P2 | 0.147 | 0.131 | 0.128 | 0.135 |
+| P4 | 0.133 | 0.129 | 0.132 | 0.131 |
+| P6 | 0.156 | 0.158 | 0.154 | 0.156 |
+| P8 | 0.188 | 0.210 | 0.191 | 0.197 |
+| P10 | 0.240 | 0.254 | 0.228 | 0.240 |
+| P12 | 0.238 | 0.255 | 0.251 | 0.248 |
+| P14 | 0.267 | 0.264 | 0.256 | 0.263 |
+| P16 | 0.231 | 0.249 | 0.263 | 0.248 |
+| P18 | 0.237 | 0.247 | 0.278 | 0.254 |
+| P20 | 0.235 | 0.235 | 0.264 | 0.245 |
+| P22 | 0.321 | 0.226 | 0.249 | 0.265 |
+| P24 | 0.366 | 0.223 | 0.239 | 0.276 |
+
+The figure compares the estimator without RLS (F35) and with RLS (F36) at pursuer stages. Lines show the equal-weight mean across seeds and shaded bands show the seed min-max range (not confidence intervals).
+
+![F35 and F36 estimator error by pursuer stage](F35_F36_estimator_error_by_stage.png)
+
+**Definition.** F36 sets the adapter target to `dvel` and horizon `H=10`. When the delayed target becomes available, let `y = v_e(t+H) - v_e(t)` be the observed 10-control-step change in the evader's world velocity and `y_hat` the stored prediction made H steps earlier. The instantaneous prediction error is the Euclidean norm
+
+`e_t = ||y - y_hat||_2` (m/s).
+
+For each environment, the logged statistic updates only when that delayed target is valid:
+
+`EMA_t = 0.8 * EMA_(t-1) + 0.2 * e_t`.
+
+Thus it measures the magnitude of the 0.2-second-ahead velocity-change residual, in m/s. It is not directly an acceleration error, nor an offline held-out error.
 
 <a id="audit-2026-11-10"></a>
 
