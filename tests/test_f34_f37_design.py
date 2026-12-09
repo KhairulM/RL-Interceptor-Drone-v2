@@ -1,0 +1,210 @@
+"""Design checks for F34 (estimator data) and F37 (final evaluation) job lists, with fake campaign checkpoints."""
+import sys
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+THESIS = Path(__file__).resolve().parents[1] / "scripts/experiments/thesis"
+
+
+@pytest.fixture
+def mods(monkeypatch):
+    monkeypatch.syspath_prepend(str(THESIS))
+    monkeypatch.syspath_prepend(str(THESIS / "exps"))
+    import common
+    import f34_estimator_v7 as f34
+    import f37_final_eval as f37
+    import f39_gru_sp as f39
+
+    def fake(tag, role):
+        stages = range(0, 25, 2) if role == "pursuer" else range(1, 26, 2)
+        return [{"id": f"{tag}/{role}:s{s}", "kind": "rl", "checkpoint_path": f"/ck/{tag}/{role}{s}.pt",
+                 "metadata": {"campaign": tag, "stage": s}} for s in stages]
+
+    monkeypatch.setattr(common, "rl_policies", fake)
+
+    def est(freeze):
+        tail = [f"task.adapt.freeze={str(freeze).lower()}"]
+        return {"pursuer": ["task.adapt.enabled=true"] + tail, "evader": ["task.adapt.opp_side=true"] + tail}
+
+    monkeypatch.setattr(f34, "estimator_overrides", est)
+
+    def gru(freeze):
+        tail = [f"task.adapt.freeze={str(freeze).lower()}", "task.adapt.kind=gru"]
+        return {"pursuer": ["task.adapt.enabled=true"] + tail, "evader": ["task.adapt.opp_side=true"] + tail}
+
+    monkeypatch.setattr(f39, "overrides", gru)
+    monkeypatch.setattr(f39, "winner", lambda: "gru")
+    return f34, f37
+
+
+def test_f34_recordings_split_seeds_and_keep_evaluation_evaders_out(mods):
+    f34, _ = mods
+    jobs = f34.jobs()
+    parts = Counter(j[0] for j in jobs)
+    assert parts == {"train": 16, "test": 4}
+    train_pool = {e["id"] for j in jobs if j[0] == "train" for e in j[3]}
+    test_pool = {e["id"] for j in jobs if j[0] == "test" for e in j[3]}
+    assert len(train_pool) == 24 and len(test_pool) == 29 and not train_pool & test_pool
+    assert all(int(i.split(":s")[1]) <= 21 and "-s200/" not in i for i in train_pool)
+    assert {f"thesis-F27-v4-hedge-acc-rls-s{s}/evader:s25" for s in (0, 100, 200)} <= test_pool
+    assert all("F27" not in i for i in train_pool)
+    assert all(("s200" in j[2]) == (j[0] == "test") for j in jobs)
+
+
+def test_f37_job_counts_and_switch_partners(mods):
+    _, f37 = mods
+    jobs = f37.jobs()
+    kinds = Counter(j[0] for j in jobs)
+    # 9 conditions x 3 seeds; cross bank = 15 campaigns minus own (28 evaders, 7 batches), final set 6 batches.
+    # V2_frozen, V1_full, V2_full and V1_live reuse their owners' exploiters.
+    assert kinds == {"switch": 54, "fixed": 54, "exploiter": 30, "eval": 54, "pool": 27 * 13}
+    sw = {Path(j[1]).name: j[3] for j in jobs if j[0] == "switch"}
+    pair = [p["id"] for p in sw["B1_s0_switch_f27_to_plain.json"][0]]
+    assert pair == ["thesis-F27-v4-hedge-acc-rls-s100/evader:s25", "thesis-F25-roncero-z22-15s-s100/evader:s25"]
+    pair = [p["id"] for p in sw["V2_s200_switch_plain_to_f27.json"][0]]
+    assert pair == ["thesis-F33-v7-plain-s0/evader:s25", "thesis-F27-v4-hedge-acc-rls-s0/evader:s25"]
+    assert sw["V1_s0_switch_f27_to_plain.json"][4]["times_s"] == [0.5, 1.0, 1.5, 2.0]
+
+
+def test_f37_pools_exclude_own_campaign_and_exploiters_match_conditions(mods):
+    _, f37 = mods
+    jobs = f37.jobs()
+    for cond, camp in (("B1", "thesis-F25-roncero-z22-15s-s0"), ("V2_frozen", "thesis-F36-v7-est-rls-s0"),
+                       ("V3", "thesis-F39-v7-est-gru-s0")):
+        for group, n in (("cross", 28), ("final", 22 if cond == "B1" else 24)):
+            pool = [e["id"] for j in jobs if j[0] == "pool" and Path(j[1]).name.startswith(f"{cond}_s0_{group}")
+                    for e in j[3][0]]
+            assert len(pool) == n and not any(i.startswith(camp + "/") for i in pool)
+            assert {int(i.split(":s")[1]) for i in pool} == {23, 25}
+    ex = {Path(j[1]).name: j[3] for j in jobs if j[0] == "exploiter"}
+    assert ex["V2_s0_v7.pt"][2] == "PursuitEvasion" and ex["V2_s0_roncero.pt"][2] == "PursuitEvasionRoncero"
+    assert "task.adapt.freeze=false" in ex["V2_s0_v7.pt"][4] and "task.adapt.freeze=true" in ex["V1_s0_v7.pt"][4]
+    assert "task.adapt.kind=gru" in ex["V2_s0_v7.pt"][4] and "task.adapt.kind=gru" in ex["V3_s0_v7.pt"][4]
+    assert "task.adapt.kind=gru" not in ex["V1_s0_v7.pt"][4]
+    assert ex["B1_s100_roncero.pt"][4] == [] and ex["B1_s100_roncero.pt"][3] == 13600
+    evals = {Path(j[1]).name: j for j in jobs if j[0] == "eval"}
+    frozen = evals["V2_frozen_s0_exploiter_v7.json"]
+    assert frozen[2].endswith("V2_s0_v7.pt") and "task.adapt.freeze=true" in frozen[3][3]
+
+
+def test_f37_analysis_on_synthetic_outputs(mods, tmp_path, monkeypatch):
+    import json
+    import torch
+    _, f37 = mods
+    monkeypatch.setattr(f37, "ROOT", str(tmp_path))
+    monkeypatch.setattr(f37, "log_progress", lambda *a, **k: None)
+    ev = tmp_path / "evals"
+    ev.mkdir()
+    level = {"B1": 0.5, "B2": 0.6, "V1": 0.7, "V3": 0.72, "V2": 0.8, "V2_frozen": 0.75, "V1_full": 0.71,
+             "V2_full": 0.83, "V1_live": 0.74}
+
+    def write(name, j, opp="x/evader:s25", episodes=None):
+        (ev / name).write_text(json.dumps({"eval": {"step_dt": 0.02},
+                                           "matchups": {opp: {"neutralization_rate": j, "episodes": 4096}}}))
+        if episodes is not None:
+            torch.save({"episodes": episodes}, ev / name.replace(".json", "_episodes.pt"))
+
+    n = 8
+    eps = {"switch_step": torch.tensor([25, 25, 50, 50, 75, 75, 100, 100]), "episode_len": torch.full((n,), 200),
+           "capture": torch.tensor([1., 0, 1, 0, 1, 0, 1, 0]), "opp_crash": torch.zeros(n),
+           "opp_out_of_bounds": torch.tensor([0., 1, 0, 0, 0, 0, 0, 0])}
+    for cond, j in level.items():
+        for s in (0, 100, 200):
+            for d in ("f27_to_plain", "plain_to_f27"):
+                write(f"{cond}_s{s}_switch_{d}.json", j, episodes=eps)
+            for t in ("f27", "plain"):
+                write(f"{cond}_s{s}_fixed_{t}.json", j)
+            for rule in ("v7", "roncero"):
+                write(f"{cond}_s{s}_exploiter_{rule}.json", j - 0.1)
+            for g in ("cross", "final"):
+                write(f"{cond}_s{s}_{g}_batch00.json", j, opp="campA/evader:s25")
+                write(f"{cond}_s{s}_{g}_batch01.json", j - 0.2, opp="campB/evader:s23")
+    f37.analyse()
+    res = json.loads((tmp_path / "results.json").read_text())
+    assert res["per_seed"]["B2"]["0"]["post_switch_j"] == pytest.approx(0.625)     # switch-time cells 1, .5, .5, .5
+    assert res["mean"]["V2"]["exploitability_v7"] == pytest.approx(0.3)
+    assert res["mean"]["V1"]["cross_j"] == pytest.approx(0.6)                      # equal weight per campaign
+    assert res["contrasts"]["V2-B2"]["final_j"]["mean"] == pytest.approx(0.2)
+    assert "V2-V3" in res["contrasts"] and "V2-V1" not in res["contrasts"]       # GRU picked: RLS contrast vs V3
+    assert res["contrasts"]["V3-V1"]["cross_j"]["mean"] == pytest.approx(0.02)
+    assert res["contrasts"]["V2_full-V2"]["final_j"]["mean"] == pytest.approx(0.03)
+    assert res["contrasts"]["V1_live-V1"]["final_j"]["mean"] == pytest.approx(0.04)
+    assert res["contrasts"]["V2-V1_live"]["final_j"]["mean"] == pytest.approx(0.06)
+    assert (tmp_path / "summary.md").read_text().startswith("# F37 final evaluation")
+
+
+def test_f39_head_to_head_jobs_and_rule(mods, tmp_path, monkeypatch):
+    import json
+    import torch
+    import f39_gru_sp as f39
+    _, f37 = mods
+    hj = f39.h2h_jobs()
+    assert {j[0] for j in hj} == {"switch", "fixed", "pool"}
+    assert {Path(j[1]).name.split("_")[0] for j in hj} == {"V1", "V3"}
+    assert not any("_cross_" in j[1] for j in hj) and len(hj) == 2 * 3 * (4 + 6)
+    names = {Path(j[1]).name for j in f37.jobs()}
+    assert {Path(j[1]).name for j in hj} <= names                                # F37 reuses the outputs
+    monkeypatch.setattr(f37, "ROOT", str(tmp_path))
+    monkeypatch.setattr(f39, "DECISION", str(tmp_path / "decision.json"))
+    ev = tmp_path / "evals"
+    ev.mkdir()
+    n = 4
+    for cond, cap in (("V1", [1., 1, 0, 0]), ("V3", [1., 1, 1, 0])):
+        eps = {"switch_step": torch.tensor([25, 25, 50, 50]), "episode_len": torch.full((n,), 200),
+               "capture": torch.tensor(cap), "opp_crash": torch.zeros(n), "opp_out_of_bounds": torch.zeros(n)}
+        for s in (0, 100, 200):
+            for d in ("f27_to_plain", "plain_to_f27"):
+                (ev / f"{cond}_s{s}_switch_{d}.json").write_text(json.dumps({"matchups": {"x": {"neutralization_rate": 0.5}}}))
+                torch.save({"episodes": eps}, ev / f"{cond}_s{s}_switch_{d}_episodes.pt")
+            (ev / f"{cond}_s{s}_final_batch00.json").write_text(
+                json.dumps({"matchups": {"c/evader:s25": {"neutralization_rate": 0.6, "episodes": 4096}}}))
+    d = f39.decide()
+    assert d["score"]["V1"] == pytest.approx((0.5 + 0.6) / 2) and d["score"]["V3"] == pytest.approx((0.75 + 0.6) / 2)
+    assert d["winner"] == "gru"
+
+
+def test_f36_overrides_follow_the_decision(mods, tmp_path, monkeypatch):
+    import json
+    import importlib
+    import f39_gru_sp as f39
+    f39 = importlib.reload(f39)                                                  # undo the fixture's stubs
+    f34, _ = mods
+    monkeypatch.setattr(f39, "DECISION", str(tmp_path / "decision.json"))
+    monkeypatch.setattr(f39, "overrides", lambda freeze: {"pursuer": ["gru", str(freeze)]})
+    with pytest.raises(RuntimeError):
+        f39.f36_overrides()
+    (tmp_path / "decision.json").write_text(json.dumps({"winner": "mlp"}))
+    assert "task.adapt.freeze=false" in f39.f36_overrides()["pursuer"]
+    (tmp_path / "decision.json").write_text(json.dumps({"winner": "gru"}))
+    assert f39.f36_overrides(freeze=True)["pursuer"] == ["gru", "True"]
+
+
+def test_f37_full_mlp_swap_conditions(mods):
+    _, f37 = mods
+    jobs = f37.jobs()
+    evals = {Path(j[1]).name: j for j in jobs if j[0] == "eval"}
+    for cond, camp, freeze, owner in (("V1_full", "thesis-F35-v7-est-fixed-s0", "true", "V1"),
+                                      ("V2_full", "thesis-F36-v7-est-rls-s0", "false", "V2")):
+        e = evals[f"{cond}_s0_exploiter_v7.json"]
+        assert e[2].endswith(f"{owner}_s0_v7.pt")                                   # owner's exploiter, none new
+        ov = e[3][3]
+        assert any(o.endswith("F38_gru_estimator/models/nf_dvel_H10_full.pt") for o in ov)
+        assert f"task.adapt.freeze={freeze}" in ov and "task.adapt.kind=nf" in ov
+        sw = [j for j in jobs if j[0] == "switch" and Path(j[1]).name.startswith(f"{cond}_s0_")]
+        assert len(sw) == 2 and sw[0][3][1] == f"/ck/{camp}/pursuer24.pt"
+
+
+def test_f37_v1_live_is_f35_with_rls_on_at_test_only(mods):
+    _, f37 = mods
+    jobs = f37.jobs()
+    v1 = {Path(j[1]).name.replace("V1_", "", 1): j for j in jobs if Path(j[1]).name.startswith("V1_s")}
+    live = {Path(j[1]).name.replace("V1_live_", "", 1): j for j in jobs if Path(j[1]).name.startswith("V1_live_")}
+    assert live.keys() == {k for k, j in v1.items() if j[0] != "exploiter"}          # no new exploiters
+    for name, j in live.items():
+        assert j[0] == v1[name][0] and j[3][1] == v1[name][3][1]                       # same checkpoint
+        assert j[3][0] == v1[name][3][0]                                               # same opponents
+        assert "task.adapt.freeze=false" in j[3][3] and "task.adapt.freeze=true" in v1[name][3][3]
+        assert [o for o in j[3][3] if "freeze" not in o] == [o for o in v1[name][3][3] if "freeze" not in o]
+    assert live["s0_exploiter_v7.json"][2].endswith("V1_s0_v7.pt")

@@ -17,7 +17,19 @@ sys.path.insert(0, os.path.join(HERE, "exps"))
 # Active experiments only. Earlier drivers (X0-F32) are in exps/archive/ and do not run against the current code
 # (their rules were removed on 2026-12-02; restore point: git commit 7890f41).
 EXPERIMENTS = {
+    "D4": "d4_hedge_uniform_floor:run_d4",
     "F33": "f33_plain_v7:run_f33",
+    "F34": "f34_estimator_v7:run_f34",
+    "F35": "f35_f36_estimator_sp:run_f35",
+    "F36": "f35_f36_estimator_sp:run_f36",
+    "F37": "f37_final_eval:run_f37",
+    "F37apf": "f37_apf_eval:run_f37_apf",
+    "F38": "f38_gru_estimator:run_f38",
+    "F38b": "f38_gru_estimator:run_f38b",
+    "F39": "f39_gru_sp:run_f39",
+    "F40": "f40_readout_rules:run_f40",
+    "F40ext": "f40_readout_rules:run_f40_ext",
+    "F41": "f41_open_epn:run_f41",
 }
 
 

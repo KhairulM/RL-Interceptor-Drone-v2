@@ -84,11 +84,12 @@ def _clean_env() -> dict:
     return env
 
 
-# Each Isaac process needs ~17.5 GB of host RAM (62 GB machine): at most 2 may run at once, across all drivers.
+# Each Isaac process needs ~17.5 GB of host RAM (62 GB machine); the verified limit is 3 concurrent jobs.
 # A third concurrent process caused repeated OOM kills on 10-28 15:40-16:14.
 # 2026-12-02: swap raised to 18 GB; 3 concurrent training jobs passed (peak 56.6 GB RAM, 7.4 GB swap, no OOM).
 # Aggregate fps is GPU/CPU-bound (~105k with 3 vs ~111k with 2); 3 slots are for finishing seeds together.
-MAX_ISAAC = 3
+# 2026-12-08: 3 slots approved as the default; THESIS_MAX_ISAAC can still override it per run.
+MAX_ISAAC = int(os.environ.get("THESIS_MAX_ISAAC", "3"))
 SLOT_DIR = os.path.join(OUT, ".isaac_slots")
 
 
@@ -268,7 +269,7 @@ def campaign_done(name: str) -> str:
 
 
 def run_campaign(name: str, task: str, seed: int, stages: int = STAGES, role_overrides: Optional[dict] = None,
-                 smoke_stages: Optional[int] = None) -> None:
+                 smoke_stages: Optional[int] = None, campaign_overrides: Optional[dict] = None) -> None:
     """Run (or resume) one self-play campaign while holding one Isaac slot. Skips finished campaigns and campaigns
     another lane is running. smoke_stages: tiny version that must produce RL policies of both roles."""
     done = campaign_done(name)
@@ -284,6 +285,7 @@ def run_campaign(name: str, task: str, seed: int, stages: int = STAGES, role_ove
         if smoke_stages:
             cfg.update(n_stages=smoke_stages, max_total_stages=smoke_stages, frames_per_stage=2_000_000, num_envs=256,
                        wandb_mode="disabled")
+        cfg.update(campaign_overrides or {})
         cli = [f"{k}={v}" for k, v in cfg.items()]
         cli.append(f"task_overrides=[algo.gae_cut_at_truncation=true,wandb.group={name}]")
         cli.append("eval_extra_overrides=[eval_cutoff_steps=1500]")   # behaviour stats + multi-episode estimator
@@ -325,10 +327,11 @@ def wait_campaign(name: str) -> None:
         time.sleep(60)
 
 
-def estimator_overrides(model_path: str, forgetting: float, delta: float, freeze: bool) -> Dict[str, List[str]]:
+def estimator_overrides(model_path: str, forgetting: float, delta: float, freeze: bool,
+                        kind: str = "nf") -> Dict[str, List[str]]:
     """Role overrides for a pursuer with the learned acceleration estimator (H = history = 10, reset each episode).
     freeze: readout fixed at the trained mean head (no RLS update). Frozen pursuer opponents get the same adapter."""
-    adapter = ["task.adapt.kind=nf", "task.adapt.target=dvel", "task.adapt.history=10", "task.adapt.horizon=10",
+    adapter = [f"task.adapt.kind={kind}", "task.adapt.target=dvel", "task.adapt.history=10", "task.adapt.horizon=10",
                f"task.adapt.model_path={model_path}", f"task.adapt.forgetting={forgetting}",
                f"task.adapt.delta={delta}", "task.adapt.p_max_ratio=1.0", "task.adapt.reset_on_episode=true",
                f"task.adapt.freeze={str(freeze).lower()}"]
