@@ -8,7 +8,7 @@ policy:
 
 opponent:
   mode: policy                 # policy | cf | scripted
-  artifact_dir: artifacts/thesis_F36_est_rls_s200/evader    # stage 25
+  artifact_dir: artifacts/thesis_F33_plain_s200/evader_stage23    # stage 25
   # Switching evaders (thesis F14/F15), e.g. F8 -> F10: artifact_dir: artifacts/thesis_F8_roncero_s0/evader and
   #   switch: {artifact_dir: artifacts/thesis_F10_nofix_s0/evader, after_s: 1.0}   (swap for F10 -> F8)
   switch: null
@@ -28,7 +28,7 @@ opponent:
     apf_vortex_gain: 1.0       # apf: sideways (counter-clockwise) share of the agent push; 0 = plain APF.
 
 arena:
-  origin: [0.0, 0.0, 0.0]      # Arena centre on the floor, in mocap world coordinates (check in Motive).
+  origin: [0.0, 1.0, 0.0]      # Arena centre on the floor, in mocap world coordinates (check in Motive).
   scripted_margin: 0.3
 
 episode:
@@ -95,10 +95,10 @@ mocap:
 safety:
   enabled: true
   max_tilt_deg: 90.0            # -> EMERGENCY
-  max_body_rate_deg: 800.0      # -> EMERGENCY
+  max_body_rate_deg: 1000.0      # -> EMERGENCY
   strict_preflight: true        # no take-off without mocap alignment, estimator convergence, both drones in the arena
-  evader_geofence_margin: 0.2   # m past the arena walls / ceiling; the lab has about 0.1-0.2 m
-  pursuer_geofence_margin: 0.2  # m, same limit: the pursuer climbs toward the ceiling in most CrazySim runs
+  evader_geofence_margin: 0.3   # m past the arena walls / ceiling; the lab has about 0.1-0.2 m
+  pursuer_geofence_margin: 0.3  # m, same limit: the pursuer climbs toward the ceiling in most CrazySim runs
   stop_lookahead_s: 0.1         # predicted position outside the fence -> HOLD
   min_separation: 0.0           # m; 0 = off, the capture stop at 0.10 m ends the run
   mocap_timeout: 0.5            # s without an accepted mocap frame for a drone -> HOLD
