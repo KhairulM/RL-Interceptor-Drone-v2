@@ -1,0 +1,162 @@
+{
+  "config_path": "/home/user/Khairul/RL-Interceptor-Drone-v2/scripts/deploy/config_pursuit_evasion.yaml",
+  "config": {
+    "policy": {
+      "artifact_dir": "artifacts/thesis_F36_est_rls_s200/pursuer"
+    },
+    "opponent": {
+      "mode": "policy",
+      "artifact_dir": "artifacts/thesis_F33_plain_s200/evader_stage23",
+      "switch": null,
+      "scripted": {
+        "type": "apf",
+        "virtual": false,
+        "yaw_deg": 0.0,
+        "anchor": [
+          0.5,
+          0.0,
+          1.0
+        ],
+        "speed": 1.5,
+        "direction": [
+          1.0,
+          0.0,
+          0.0
+        ],
+        "radius": 1.0,
+        "omega": 1.0,
+        "lookahead": 0.5,
+        "apf_influence": 3.0,
+        "apf_wall_margin": 1.0,
+        "apf_wall_gain": 2.0,
+        "apf_vortex_gain": 1.0
+      }
+    },
+    "arena": {
+      "origin": [
+        0.0,
+        1.0,
+        0.0
+      ],
+      "scripted_margin": 0.3
+    },
+    "episode": {
+      "stop_on_capture": true,
+      "capture_radius": 0.125,
+      "stop_on_evader_exit": true,
+      "stop_on_timeout": true,
+      "state_timeout": 0.5,
+      "min_altitude": 0.1
+    },
+    "flight": {
+      "takeoff_height": 1.0,
+      "takeoff_duration": 3.0,
+      "land_duration": 3.0,
+      "land_speed": 0.5,
+      "brake_decel": 2.0,
+      "firmware_thrust_base": 45000,
+      "control_dt": 0.0,
+      "command_rate_lpf_tau": 0.03
+    },
+    "logging": {
+      "log_commands": true,
+      "debug_obs": false,
+      "debug_period_s": 0.5,
+      "publish_tf": true,
+      "csv_dir": "logs/real-flights-f36"
+    },
+    "pursuer": {
+      "name": "pursuer",
+      "uri": "radio://0/100/2M/E7E7E7E701",
+      "cache_dir": "./cache-pursuer",
+      "control_dt": 0.02,
+      "log_period_ms": 20,
+      "max_thrust_pwm": 65535.0,
+      "rate_sign": [
+        1.0,
+        1.0,
+        -1.0
+      ],
+      "state_timeout": 0.1,
+      "min_altitude": 0.1
+    },
+    "evader": {
+      "name": "evader",
+      "uri": "radio://1/80/2M/E7E7E7E702",
+      "cache_dir": "./cache-evader",
+      "control_dt": 0.02,
+      "log_period_ms": 20,
+      "max_thrust_pwm": 65535.0,
+      "rate_sign": [
+        1.0,
+        1.0,
+        -1.0
+      ],
+      "state_timeout": 0.1,
+      "min_altitude": 0.1
+    },
+    "mocap": {
+      "enabled": true,
+      "server_ip": "192.168.0.210",
+      "local_ip": "",
+      "multicast_address": "239.255.42.99",
+      "command_port": 1510,
+      "data_port": 1511,
+      "body_to_flu_quat_xyzw": [
+        0.0,
+        0.0,
+        -0.7071067811865476,
+        0.7071067811865476
+      ],
+      "pursuer_rigid_body_id": 33,
+      "evader_rigid_body_id": 32,
+      "mocap_send_rate_hz": 60.0,
+      "world_frame": "world",
+      "orientation_align_time": 2.0
+    },
+    "safety": {
+      "enabled": true,
+      "strict_preflight": true,
+      "evader_geofence_margin": 0.1,
+      "pursuer_geofence_margin": 0.1,
+      "stop_lookahead_s": 0.3,
+      "min_altitude": 0.1,
+      "max_descent_speed": 2.5,
+      "descent_check_alt": 0.6,
+      "max_tilt_deg": 120.0,
+      "max_body_rate_deg": 900.0,
+      "max_speed": 6.0,
+      "min_separation": 0.0,
+      "telemetry_timeout": 0.1,
+      "telemetry_land_after": 0.3,
+      "mocap_timeout": 0.5,
+      "mocap_land_after": 0.5,
+      "mocap_max_rejects": 5,
+      "mocap_max_speed": 5.0,
+      "mocap_jump_tol": 0.05,
+      "mocap_swap_tol": 0.05,
+      "inject": {
+        "kind": "none",
+        "at_s": 5.0
+      }
+    }
+  },
+  "checkpoints": {
+    "/home/user/Khairul/RL-Interceptor-Drone-v2/scripts/deploy/artifacts/thesis_F36_est_rls_s200/pursuer": "/home/user/Projects/RLInterceptorDrone/scripts/selfplay/outputs/thesis-F36-v7-est-rls-s200/checkpoints/pursuer_stage24.pt",
+    "/home/user/Khairul/RL-Interceptor-Drone-v2/scripts/deploy/artifacts/thesis_F33_plain_s200/evader_stage23": "/home/user/Projects/RLInterceptorDrone/scripts/selfplay/outputs/thesis-F33-v7-plain-s200/checkpoints/evader_stage23.pt"
+  },
+  "capture_radius": 0.125,
+  "control_dt": 0.02,
+  "arena_origin": [
+    0.0,
+    1.0,
+    0.0
+  ],
+  "pursuer": "thesis_F36_est_rls_s200-pursuer",
+  "evader": "thesis_F33_plain_s200-evader_stage23",
+  "start_wall_time": 1796889535.8581622,
+  "outcome": "evader_oob",
+  "outcome_detail": "HOLD: evader: about to leave the geofence",
+  "rows": 71,
+  "end_wall_time": 1796889548.6922326
+}
