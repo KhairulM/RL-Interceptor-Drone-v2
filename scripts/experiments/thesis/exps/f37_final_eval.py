@@ -33,6 +33,8 @@ EXPLOITER_RULES = {"v7": (THESIS_TASK, 13000), "roncero": (RONCERO_TASK, 13500)}
 
 
 CONDS = ("B1", "B2", "V1", "V3", "V2", "V2_frozen", "V1_full", "V2_full", "V1_live")
+# Amendment 4: evaluated by f37_uniform_eval.py, not part of CONDS (the registered analysis is unchanged).
+UNIFORM = tuple(f"thesis-D4-hedge-g10-s{s}" for s in SEEDS)
 
 
 def arm(cond):
@@ -55,6 +57,9 @@ def arm(cond):
         o = full_mlp_overrides(freeze=cond == "V1_full")
         camps = f3536.campaigns("F35" if cond == "V1_full" else "F36")
         return camps, o["pursuer"], o["evader"], cond[:2], f33.CAMPAIGNS
+    if cond == "V2_uniform":              # D4 gamma = 1.0 (uniform sampling), F36 otherwise (amendment 4, 2026-12-10)
+        o = f39.f36_overrides(freeze=False)
+        return UNIFORM, o["pursuer"], o["evader"], "V2_uniform", f33.CAMPAIGNS
     o = f39.f36_overrides(freeze=cond == "V2_frozen")
     return f3536.campaigns("F36"), o["pursuer"], o["evader"], "V2", f33.CAMPAIGNS
 

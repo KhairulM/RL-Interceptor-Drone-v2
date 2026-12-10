@@ -45,10 +45,12 @@ EV = os.path.join(F37, "evals")
 OUT = os.path.join(REPO, "experiments/thesis/final_results")
 SP = os.path.join(REPO, "scripts/selfplay/outputs")
 SEEDS = (0, 100, 200)
-CONDS = ("V2", "V1", "B2", "B1", "V3", "V2_frozen", "V1_live", "V1_full", "V2_full")
+CONDS = ("V2", "V1", "B2", "B1", "V3", "V2_frozen", "V1_live", "V1_full", "V2_full", "V2_uniform")
 MAIN = ("V2", "V1", "B2", "B1")
-NAMES = {"V2": "Estimator w/ RLS", "V1": "Estimator w/o RLS", "B2": "Plain", "B1": "AMSPBH"}
-COLORS = {"V2": "#D55E00", "V1": "#2878B5", "B2": "#009E73", "B1": "#7B4DA3"}
+NAMES = {"V2": "Estimator w/ RLS", "V1": "Estimator w/o RLS", "B2": "Plain", "B1": "AMSPBH",
+         "V2_uniform": "Estimator w/ RLS, uniform sampling"}
+COLORS = {"V2": "#D55E00", "V1": "#2878B5", "B2": "#009E73", "B1": "#7B4DA3", "V2_uniform": "#E69F00"}
+D4 = os.path.join(REPO, "experiments/thesis/D4_hedge_uniform_floor")
 CROSS_FAMILIES = ("F25", "F33", "F35", "F39", "F36")
 OUTCOMES = ("capture", "evader_crash", "evader_oob", "pursuer_crash", "pursuer_oob", "timeout")
 STEP_DT, MAX_STEPS = 0.02, 750
@@ -223,6 +225,24 @@ def apf(cond, seed):
             "outcomes": {k: float(m["outcomes"][k]) for k in OUTCOMES}}
 
 
+def _switch_registered(cond, seed):
+    """F37's registered switch metrics (post-switch J and capture, mean over directions and switch times), recomputed
+    for conditions outside F37's results.json (amendment 4)."""
+    js, caps = [], []
+    for d in SWITCH_DIRECTIONS:
+        eps = torch.load(os.path.join(EV, f"{cond}_s{seed}_switch_{d}_episodes.pt"), map_location="cpu",
+                         weights_only=False)["episodes"]
+        dj, dc = [], []
+        for step in SWITCH_STEPS:
+            alive = (eps["switch_step"] == step) & (eps["episode_len"] > step)
+            cap = eps["capture"][alive] > 0.5
+            dj.append(float((cap | (eps["opp_crash"][alive] > 0.5) | (eps["opp_out_of_bounds"][alive] > 0.5)).float().mean()))
+            dc.append(float(cap.float().mean()))
+        js.append(np.mean(dj))
+        caps.append(np.mean(dc))
+    return {"post_switch_j": float(np.mean(js)), "post_switch_capture": float(np.mean(caps))}
+
+
 def analyse():
     reg = _load(os.path.join(F37, "results.json"))["per_seed"]
     res = {}
@@ -233,7 +253,7 @@ def analyse():
             by_step, by_direction = switch_breakdown(cond, s)
             fpt = float(np.mean([by_step[step]["failure_penalized_time_s"] for step in SWITCH_STEPS]))
             psj = float(np.mean([by_step[step]["post_switch_j"] for step in SWITCH_STEPS]))
-            r = reg[cond][str(s)]
+            r = reg[cond][str(s)] if cond in reg else _switch_registered(cond, s)
             assert abs(psj - r["post_switch_j"]) < 1e-9, (cond, s, psj, r["post_switch_j"])
             ex = {rule: exploiter(cond, s, rule) for rule in ("v7", "roncero")}
             ap = apf(cond, s)
@@ -271,7 +291,7 @@ def analyse():
         res[cond] = {"mean": mean, "per_seed": dict(zip(map(str, SEEDS), per))}
     contrasts = {}
     for a, b in (("V2", "B2"), ("V1", "B2"), ("V2", "V1"), ("B2", "B1"), ("V2", "B1"), ("V1", "B1"), ("V3", "V1"),
-                 ("V2", "V2_frozen"), ("V1_live", "V1"), ("V1_full", "V1"), ("V2_full", "V2")):
+                 ("V2", "V2_frozen"), ("V1_live", "V1"), ("V1_full", "V1"), ("V2_full", "V2"), ("V2_uniform", "V2")):
         contrasts[f"{a}-{b}"] = {}
         for k, v in res[a]["mean"].items():
             if isinstance(v, float):
@@ -351,19 +371,54 @@ def chart_switch(res, key, title, xlabel, xmax, name, note, descending=True):
     _save(fig, name)
 
 
-def chart_grouped(res, keys, groups, title, ylabel, ymax, fmt, name, note=None, width=7.6):
+def chart_grouped(res, keys, groups, title, ylabel, ymax, fmt, name, note=None, width=7.6, conds=MAIN):
     fig, ax = plt.subplots(figsize=(max(10.5, width), 5.8), layout="constrained")
     ax.set_xlim(-0.5, len(groups) - 0.5)
     _style(ax, ylabel, ymax)
     for g, key in enumerate(keys):
-        for i, c in enumerate(MAIN):
-            _bar(ax, res, c, key, g + (i - (len(MAIN) - 1) / 2) * 0.18, 0.16)
+        for i, c in enumerate(conds):
+            _bar(ax, res, c, key, g + (i - (len(conds) - 1) / 2) * 0.18, 0.16)
     ax.set_xticks(range(len(groups)), groups)
-    handles = [Patch(facecolor=COLORS[c], alpha=0.8, label=NAMES[c]) for c in MAIN]
+    handles = [Patch(facecolor=COLORS[c], alpha=0.8, label=NAMES[c]) for c in conds]
     ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False, fontsize=9)
     ax.set_title(title, pad=35)
     _note(fig, note)
     _save(fig, name)
+
+
+def chart_hedge_floor(c):
+    """D3 ablation: (a) D4's screen over Hedge's uniform floor; (b) gamma 0.7 (F36) vs 1.0 on the F37 protocol."""
+    d4 = _load(os.path.join(D4, "results.json"))
+    fig, ax = plt.subplots(figsize=(10.5, 5.8), layout="constrained")
+    _style(ax, "Common-bank neutralization rate J", 1.0)
+    gammas = d4["gammas"]
+    for i, g in enumerate(gammas):
+        tag = f"g{round(g * 10):02d}"
+        vals = [d4["per_seed"][tag][str(s)]["common_bank"] for s in SEEDS]
+        mean = d4["mean"][tag]["common_bank"]
+        color = COLORS["V2"] if g == 0.7 else COLORS["V2_uniform"] if g == 1.0 else "#9A9A9A"
+        ax.bar(i, mean, width=0.6, color=color, alpha=0.8, zorder=2)
+        ax.errorbar(i, mean, yerr=[[mean - min(vals)], [max(vals) - mean]], fmt="none", ecolor="#222222",
+                    elinewidth=1.5, capsize=4, capthick=1.5, zorder=3)
+        ax.text(i, mean + 0.02 + (max(vals) - mean), f"{mean:.3f}", ha="center", va="bottom", fontsize=9)
+    ax.set_xticks(range(len(gammas)), [f"γ = {g:.1f}" + (" (F36)" if g == 0.7 else " (uniform)" if g == 1.0 else "")
+                                       for g in gammas])
+    ax.set_title("Hedge uniform floor: screening against F25 / F33 evaders (↑)")
+    _note(fig, "D4 screen: each stage-24 pursuer against the same 12 evaders (F25 and F33, 3 seeds, stages 23 and 25); "
+               "equal weight per family. γ is the uniform share mixed into Hedge's opponent sampling for both roles.")
+    _save(fig, "fig10_hedge_floor_screen.png")
+    chart_grouped(c, ("post_switch_j", "final_j", "cross_j", "common_j", "apf_j"),
+                  ("Post-switch", "Final set", "Cross bank", "Common bank", "APF evader"),
+                  "Uniform sampling vs Hedge (γ = 0.7) on the full test protocol (↑)", "Neutralization rate J", 1.0,
+                  "{:.3f}", "fig11_uniform_vs_hedge_j.png",
+                  "Same estimator, RLS and training otherwise; generalization pools use stage-23 evaders.",
+                  width=12, conds=("V2", "V2_uniform"))
+    chart_grouped(c, ("exploitability_thesis", "exploitability_roncero"),
+                  ("Thesis-rule exploiter", "Roncero-rule exploiter"),
+                  "Uniform sampling vs Hedge (γ = 0.7): exploitability (↓)", "Exploitability = 1 - J", 1.0,
+                  "{:.3f}", "fig12_uniform_vs_hedge_exploitability.png",
+                  "One exploiter per pursuer and rule, trained 100M frames against the frozen stage-24 pursuer.",
+                  conds=("V2", "V2_uniform"))
 
 
 def chart_amspbh(c):
@@ -472,6 +527,8 @@ def charts(res, include_apf=True):
     if include_apf:
         chart_apf(c)
         chart_evader_sources(c)
+    if "V2_uniform" in c:
+        chart_hedge_floor(c)
 
 
 def winrate():

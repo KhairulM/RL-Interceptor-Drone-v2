@@ -303,10 +303,25 @@ Offline, on the recordings used to train our estimator; the predictor is fed its
 
 ### D3. Hedge uniform-floor ablation (γ)
 
-**Pending (training finishes about 12-10 morning).**
-- *Setup:* the Estimator w/ RLS setup with Hedge's uniform floor γ ∈ {0.0, 0.3, 0.5, 0.7, 1.0} on both roles, 3 seeds each. γ = 0.7 is the Estimator w/ RLS campaign itself; γ = 1.0 is uniform sampling.
-- *Evaluation:* each stage-24 pursuer against Plain and AMSPBH evaders.
-- *Status 2026-12-09 10:37:* 6 of 12 new campaigns done (γ 0.0 and 0.3), γ 0.5 running, γ 1.0 not started.
+Hedge's opponent probabilities are mixed with uniform: p = (1 − γ) · Hedge + γ · uniform, shared by both roles. Everything else is the Estimator w/ RLS setup; γ = 0.7 is the Estimator w/ RLS campaign itself, and γ = 1.0 is plain uniform sampling over the pool. Three seeds per γ ([RESULTS § D4](RESULTS.md#d4)).
+
+**Screen.** Each stage-24 pursuer against the same 12 evaders (AMSPBH and Plain, 3 seeds, stages 23 and 25):
+
+![Hedge floor screen](final_results/fig10_hedge_floor_screen.png)
+
+| γ | AMSPBH evaders J | Plain evaders J | both (per seed s0 / s100 / s200) | capture | pursuer exit |
+|---|---|---|---|---|---|
+| 0.0 (Hedge only) | 0.583 | 0.603 | 0.593 (0.789 / 0.644 / 0.346) | 0.410 | 0.189 |
+| 0.3 | 0.770 | 0.570 | 0.670 (0.692 / 0.698 / 0.621) | 0.496 | 0.172 |
+| 0.5 | 0.806 | 0.693 | 0.749 (0.725 / 0.743 / 0.780) | 0.608 | 0.163 |
+| 0.7 (Estimator w/ RLS) | 0.780 | 0.749 | 0.765 (0.728 / 0.794 / 0.772) | 0.651 | 0.143 |
+| 1.0 (uniform) | **0.825** | **0.914** | **0.870** (0.897 / 0.887 / 0.824) | **0.804** | **0.110** |
+
+- **More uniform sampling gives better pursuers against these evaders, and fully uniform is best:** +0.105 over γ = 0.7, higher on all three seeds. The gain is in captures, not in evader self-failures.
+- **Hedge alone (γ = 0.0) is unstable:** one seed collapses (0.346).
+- **Uniform campaigns breed weaker evaders:** their pursuers beat their own campaign's latest evader in 0.86 of episodes, against 0.36-0.39 for γ = 0.3-0.7.
+
+**Full test protocol (γ = 0.7 vs 1.0).** *Running (started 2026-12-10 13:48, about 3 h): the γ = 1.0 pursuers through every test of § A.5, with their own exploiters ([plan F37 amendment 4](RESEARCH_PLAN.md#f37)). Registered prediction: uniform beats γ = 0.7 on common-bank J on all three seeds.*
 
 ### D4. Full win-rate study of the Estimator w/ RLS campaign
 

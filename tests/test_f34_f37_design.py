@@ -1,4 +1,5 @@
 """Design checks for F34 (estimator data) and F37 (final evaluation) job lists, with fake campaign checkpoints."""
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -208,3 +209,20 @@ def test_f37_v1_live_is_f35_with_rls_on_at_test_only(mods):
         assert "task.adapt.freeze=false" in j[3][3] and "task.adapt.freeze=true" in v1[name][3][3]
         assert [o for o in j[3][3] if "freeze" not in o] == [o for o in v1[name][3][3] if "freeze" not in o]
     assert live["s0_exploiter_v7.json"][2].endswith("V1_s0_v7.pt")
+
+
+def test_f37_v2_uniform_is_d4_gamma1_with_v2_evaluation(mods, monkeypatch):
+    _, f37 = mods
+    import f37_uniform_eval as uni
+    camps, p_ov, e_ov, owner, _ = f37.arm("V2_uniform")
+    v2 = f37.arm("V2")
+    assert camps == tuple(f"thesis-D4-hedge-g10-s{s}" for s in (0, 100, 200))
+    assert (p_ov, e_ov) == (v2[1], v2[2]) and owner == "V2_uniform"
+    assert "V2_uniform" not in f37.CONDS
+    jobs = uni.jobs()
+    assert Counter(j[0] for j in jobs) == {"switch": 6, "fixed": 6, "exploiter": 6, "eval": 6, "pool": 45}
+    assert all(os.path.basename(j[1]).startswith("V2_uniform_s") for j in jobs)
+    cross = {e["id"].split("/")[0] for j in jobs if "_s0_cross_" in j[1] for e in j[3][0]}
+    assert len(cross) == 15 and not any("D4" in c for c in cross)
+    sw = [j for j in jobs if j[0] == "switch"]
+    assert [e["id"] for e in sw[0][3][0]] == [e["id"] for e in f37.jobs(("V2",), ("switch",))[0][3][0]]

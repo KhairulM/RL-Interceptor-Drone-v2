@@ -21,9 +21,7 @@ policy:
   # Folder with policy_ts.pt + metadata.json (+ esn.pt / adapter_basis.pt when the
   # policy observes an estimator). Its metadata role (pursuer | evader) picks
   # which drone section below is "self".
-  # F14 Stage E RLS, seed 200, stage 24: learned evader-acceleration estimate +
-  # online RLS (obs 31). See artifacts/thesis_F14_rls_s200/README.md.
-  # artifact_dir: artifacts/thesis_F25_roncero_s0/pursuer
+  # artifact_dir: artifacts/thesis_F36_est_rls_s200/pursuer
   artifact_dir: artifacts/thesis_F25_roncero_s100/pursuer
 
 # -- Opponent -----------------------------------------------------------------
@@ -31,8 +29,10 @@ opponent:
   mode: scripted                 # policy | cf | scripted
   # mode: policy  -> artifact of the OPPOSING role (here the same campaign's
   # final evader, stage 25).
-  # artifact_dir: artifacts/thesis_F25_roncero_s0/evader_stage23
-  artifact_dir: artifacts/thesis_F25_roncero_s100/evader
+  # artifact_dir: artifacts/thesis_F36_est_rls_s200/evader_stage23
+  # artifact_dir: artifacts/thesis_F35_est_fixed_s0/evader_stage23
+  # artifact_dir: artifacts/thesis_F33_plain_s200/evader_stage23
+  artifact_dir: artifacts/thesis_F25_roncero_s100/evader_stage23
   # mode: policy only: hand the opponent drone to a second policy during the run (the thesis
   # switching evaders). The new policy keeps the drone's previous action. null = no switch.
   # F8 -> F10: artifact_dir = artifacts/thesis_F8_roncero_s0/evader and
@@ -97,13 +97,13 @@ logging:
                                # (incl. the estimator output) to compare deploy vs sim.
   debug_period_s: 0.5          # Min seconds between debug_obs dumps.
   publish_tf: true             # Publish mocap poses on /tf (parent: mocap.world_frame).
-  csv_dir: logs/amspbh-flights                # Folder for one CSV (row per tick) + JSON sidecar per flight; null = off.
+  csv_dir: null                # Folder for one CSV (row per tick) + JSON sidecar per flight; null = off.
 
 # -- Pursuer drone config ----------------------------------------------------
 pursuer:
   name: pursuer
-  uri: radio://0/80/2M/E7E7E7E701
-  # uri: udp://127.0.0.1:19850
+  # uri: radio://0/80/2M/E7E7E7E701
+  uri: udp://127.0.0.1:19850
   cache_dir: ./cache-pursuer
   control_dt: 0.02
   log_period_ms: 20
@@ -115,8 +115,8 @@ pursuer:
 # -- Evader drone config -----------------------------------------------------
 evader:
   name: evader
-  uri: radio://1/40/2M/E7E7E7E702
-  # uri: udp://127.0.0.1:19851
+  # uri: radio://1/40/2M/E7E7E7E702
+  uri: udp://127.0.0.1:19851
   cache_dir: ./cache-evader
   control_dt: 0.02
   log_period_ms: 20
@@ -127,7 +127,7 @@ evader:
 
 # -- Motion capture (OptiTrack / NatNet) -------------------------------------
 mocap:
-  enabled: true
+  enabled: false
   server_ip: 192.168.0.210
   local_ip: ""
   multicast_address: 239.255.42.99
@@ -145,12 +145,12 @@ mocap:
 # LAND (both drones land at the same time), EMERGENCY (motors off on the affected drone, the other lands).
 safety:
   enabled: true
-  strict_preflight: true        # refuse to take off if mocap is not aligned / the estimator has not converged /
+  strict_preflight: false        # refuse to take off if mocap is not aligned / the estimator has not converged /
                                 # a drone starts outside the arena, not level or with a stale / non-finite state
-  evader_geofence_margin: 0.1   # evader's hard fence = arena + margin (incl. ceiling) -> LAND
-  pursuer_geofence_margin: 0.1  # pursuer's fence; null = none
+  evader_geofence_margin: 0.2   # evader's hard fence = arena + margin (incl. ceiling) -> LAND
+  pursuer_geofence_margin: 0.2  # pursuer's fence; null = none
                                 # Set to the room the lab has beyond the arena walls and below the ceiling.
-  stop_lookahead_s: 0.1         # predicted position (p + v * t) outside the fence -> HOLD
+  stop_lookahead_s: 0.3         # predicted position (p + v * t) outside the fence -> HOLD
   min_altitude: 0.10            # -> EMERGENCY (motors off); also checked throughout shutdown
   max_descent_speed: 2.5        # m/s below descent_check_alt -> HOLD (brake; motors-off would hit harder)
   descent_check_alt: 0.6

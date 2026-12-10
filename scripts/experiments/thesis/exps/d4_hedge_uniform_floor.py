@@ -77,9 +77,14 @@ def in_campaign_score(campaign):
     return float(matchup["neutralization_rate"])
 
 
+def _pursuer_overrides():
+    """The D4 pursuers were trained with F36's estimator and live RLS; they are evaluated the same way (as F37's V2)."""
+    return list(f39.f36_overrides()["pursuer"])
+
+
 def _eval_result(path, opponents, checkpoint, seed):
     result = evaluate(path, opponents, policy_ckpt=checkpoint, seed=seed, save_episodes=False,
-                      task_config=THESIS_TASK)
+                      task_config=THESIS_TASK, extra=_pursuer_overrides())
     if result is not None:
         return result
     lock = path + ".lock"
@@ -91,17 +96,31 @@ def _eval_result(path, opponents, checkpoint, seed):
         return json.load(f)
 
 
-def evaluate_campaign(gamma, seed, campaign, bank):
+def _eval_jobs(gamma, seed, campaign, bank):
+    """(path, opponent batch, P24 checkpoint, eval seed) for one campaign."""
+    common.CAMPAIGNS[campaign] = campaign
     pursuers = common.rl_policies(campaign, "pursuer")
     p24 = [p for p in pursuers if p["metadata"]["stage"] == 24]
     if len(p24) != 1:
         raise RuntimeError(f"D4 expected one P24 checkpoint in {campaign}")
-    j_by_policy = {}
     for batch_start in range(0, len(bank), EVAL_BATCH_SIZE):
-        batch = bank[batch_start:batch_start + EVAL_BATCH_SIZE]
-        batch_number = batch_start // EVAL_BATCH_SIZE
-        path = os.path.join(ROOT, "evals", gamma_tag(gamma), f"s{seed}_batch{batch_number:02d}.json")
-        result = _eval_result(path, batch, p24[0]["checkpoint_path"], seed + 7000)
+        path = os.path.join(ROOT, "evals", gamma_tag(gamma), f"s{seed}_batch{batch_start // EVAL_BATCH_SIZE:02d}.json")
+        yield path, bank[batch_start:batch_start + EVAL_BATCH_SIZE], p24[0]["checkpoint_path"], seed + 7000
+
+
+def run_evals(bank):
+    """First pass: run every evaluation not locked by another lane, so the lanes share the work."""
+    for gamma in GAMMAS:
+        for seed in SEEDS:
+            for path, batch, checkpoint, eval_seed in _eval_jobs(gamma, seed, campaign_name(gamma, seed), bank):
+                evaluate(path, batch, policy_ckpt=checkpoint, seed=eval_seed, save_episodes=False,
+                         task_config=THESIS_TASK, extra=_pursuer_overrides())
+
+
+def evaluate_campaign(gamma, seed, campaign, bank):
+    j_by_policy = {}
+    for path, batch, checkpoint, eval_seed in _eval_jobs(gamma, seed, campaign, bank):
+        result = _eval_result(path, batch, checkpoint, eval_seed)
         for policy in batch:
             matchup = result["matchups"].get(policy["id"])
             if matchup is None:
@@ -191,4 +210,6 @@ def run_d4(args):
             wait_campaign(campaign)
             common.CAMPAIGNS[campaign] = campaign
 
-    analyse(evaluation_bank())
+    bank = evaluation_bank()
+    run_evals(bank)
+    analyse(bank)

@@ -7,8 +7,8 @@
 
 Training: Hedge self-play, 26 stages x 50M frames, Roncero et al. 2026 reward and episode endings with the action-smoothness
 term (k_sm) working (fixed 2026-11-10; the earlier `thesis_F8_roncero_s0` artifacts had k_sm = 0), GAE truncation fix,
-arena 4 x 4 m, z 0.1-3.0 m, capture radius 0.10 m, Crazyflie model, `pidrate` CTBR at 50 Hz, no domain randomisation,
-perfect state.
+arena 4 x 4 m, z 0.1-3.0 m, capture radius 0.10 m, Crazyflie model, `pidrate` CTBR at 50 Hz,
+domain randomisation of both drones at every reset (thesis ranges, not Roncero's: mass ±5 %, thrust-to-weight ±15 %, inertia ±10 %, motor time constants 0.08-0.17 s), perfect state.
 
 Export: `export_noisaac.py` (copy in this folder), because both Isaac slots and the RAM were taken by F11. It builds the
 same PPO policy from specs (obs 28, action 4), loads the checkpoint strictly, uses `export_policy.extract_deterministic_actor`
@@ -27,5 +27,5 @@ This evader beats every pursuer of its own campaign (it was trained last).
 Caveats for flight tests:
 - Roncero's regularisation is light (body rate k_br 0.001, smoothness k_sm 0.002), so commands may still be aggressive:
   start with `flight.command_rate_lpf_tau` 0.02-0.05.
-- No domain randomisation or sensor noise in training.
+- Training used the domain randomisation above but no sensor noise.
 - `notes.trained_against` in metadata.json shows the YAML default opponent, not the self-play pool.

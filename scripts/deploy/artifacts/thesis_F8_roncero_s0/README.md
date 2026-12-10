@@ -13,7 +13,7 @@ vel, body ang vel, raw body-frame rel position, rel velocity, previous action).
 
 Training: Hedge self-play, 26 stages x 50M frames, Roncero et al. 2026 reward and episode endings
 (`task.reward_mode=roncero`), arena 4 x 4 m, z 0.1-3.0 m (metadata carries these limits), capture radius 0.10 m,
-Crazyflie model, `pidrate` CTBR at 50 Hz, no domain randomisation, perfect state.
+Crazyflie model, `pidrate` CTBR at 50 Hz, domain randomisation of both drones at every reset (thesis ranges, not Roncero's: mass ±5 %, thrust-to-weight ±15 %, inertia ±10 %, motor time constants 0.08-0.17 s), perfect state.
 
 Run: set `policy.artifact_dir: artifacts/thesis_F8_roncero_s0/pursuer` (or `evader`) in `config_pursuit_evasion.yaml`, and
 the `opponent.artifact_dir` (with `opponent.mode: policy`) to the other folder for policy-vs-policy.

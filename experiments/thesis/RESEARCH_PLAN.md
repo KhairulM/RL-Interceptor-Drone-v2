@@ -848,6 +848,13 @@ PSRO is necessary to separate the diversity contribution from switching the meta
   - *Slots.* D4's three lanes were stopped at 11:52 (user: "pause D4 first"); they resume from their last finished stages afterwards.
   - *Outcome.* Done 2026-12-09 13:27 (27 evaluations, 36,187-60,003 episodes each); D4 restarted 13:29. [Results](RESULTS.md#f37-apf).
 
+- **Amendment 4 (2026-12-10 13:46 KST, user, after D4's screening result): V2_uniform, the D4 gamma = 1.0 arm, through the full F37 protocol.**
+  - *Why.* D4 (screening, no predictions) found gamma = 1.0, i.e. uniform opponent sampling on both roles, best on its F25 / F33 bank (common-bank J 0.870 vs F36's 0.765, higher on all seeds). D4 says a gamma chosen for adoption needs confirmation; this is that confirmation on F37's tests.
+  - *Condition.* `V2_uniform`: the stage-24 pursuers of `thesis-D4-hedge-g10-s{0,100,200}` (F36's setup, estimator and live RLS, only `hedge_gamma` = 1.0), evaluated exactly as V2 (RLS live). Its own exploiters (thesis rule and Roncero rule, 100M frames, same RNG bases), switch test with the same partners, fixed controls, cross bank (the five F37 families x 3 seeds; no D4 campaign is in it, so nothing of its own is excluded), final set, and the APF evader. Driver `exps/f37_uniform_eval.py` (`run.py --exp F37uni`), outputs `F37_final_eval/{evals,exploiters}/V2_uniform_*`. D4 evaders are not added to any other condition's pools, so every existing F37 number is unchanged.
+  - *Contrast.* V2_uniform - V2 (uniform vs Hedge gamma 0.7, same everything else) on every F37 / FINAL_RESULTS measure, with the stage-23 pools of the final re-analysis.
+  - *Prediction (registered before any V2_uniform F37 data, from D4's screen).* V2_uniform - V2 > 0 on common-bank J (stage-23 pools) on all three seeds. Everything else is descriptive.
+  - *Cost.* Per seed: 2 switch + 2 fixed + 2 exploiters (+ 2 evaluations) + 8 cross + 6 final + 1 APF; 63 evaluations and 6 exploiters, about 3 h on three Isaac slots. Nothing else is running.
+
 <a id="f38"></a>
 #### F38_gru_estimator (registered 2026-12-03 13:45 KST, user request; offline, no Isaac)
 

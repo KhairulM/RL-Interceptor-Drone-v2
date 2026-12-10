@@ -36,7 +36,7 @@ every criterion:
 Caveats:
 - Choosing the best of 3 seeds is a post hoc selection.
 - The live RLS update adds little over the frozen estimator in F21.
-- Training had no domain randomisation and no sensor noise.
+- Training used domain randomisation of both drones at every reset (mass ±5 %, thrust-to-weight ±15 %, inertia ±10 %, motor time constants 0.08-0.17 s) but no sensor noise.
 
 ## Run
 

@@ -2949,6 +2949,30 @@ Paired contrasts (* = same sign on all three seeds):
 - The evader still fails on its own in 0.16-0.24 of episodes (crash + exit), close to the tuned scripted flee evader in the smoke tests, so capture is the more informative measure here.
 - Scripted evaders are easy for every learned pursuer; the variant differences of F37 appear only against learned evaders.
 
+<a id="d4"></a>
+
+## D4 Hedge uniform-floor screen (training 2026-12-08 to 12-10 07:14, evaluation 2026-12-10 11:39 KST; 3 seeds, 0.10 m; screening, no predictions)
+
+F36's setup (V7, MLP estimator with live RLS, Hedge on both roles, 26 stages x 50M) with the shared Hedge uniform floor γ ∈ {0.0, 0.3, 0.5, 0.7, 1.0}; sampling probability = (1 - γ) Hedge + γ uniform, so γ = 1.0 is uniform sampling over the pool for both roles. F36 is the γ = 0.7 arm; 12 new campaigns `thesis-D4-hedge-g{00,03,05,10}-s{0,100,200}`. Each stage-24 pursuer (RLS live) faced the same 12 evaders: F25 and F33, seeds 0/100/200, stages 23 and 25 (180 matchups, 3,088-16,965 episodes each). Family J = mean over its 6 evaders; common bank = mean of the two families. Source: `D4_hedge_uniform_floor/{results.json,summary.md}`.
+
+**Evaluation fix (2026-12-10).** The first evaluation pass (07:14) launched the pursuers without their estimator overrides; the 31-input checkpoints failed to load, so no result was produced. The driver now passes F36's estimator settings with live RLS (as F37 evaluates V2), and lanes skip jobs another lane holds. Failed log kept as `evals/g00/s0_batch00_log_failed_noestimator_20261210.txt`.
+
+| γ | F25 bank J | F33 bank J | common-bank J [s0 / s100 / s200] | common − F36 per seed | in-campaign P24 vs E23 J | capture | pursuer exit | timeout |
+|---|---|---|---|---|---|---|---|---|
+| 0.0 (Hedge only) | 0.583 | 0.603 | 0.593 [0.789 / 0.644 / 0.346] | +0.061 / -0.150 / -0.426 | 0.677 | 0.410 | 0.189 | 0.201 |
+| 0.3 | 0.770 | 0.570 | 0.670 [0.692 / 0.698 / 0.621] | -0.036 / -0.095 / -0.151 | 0.361 | 0.496 | 0.172 | 0.093 |
+| 0.5 | 0.806 | 0.693 | 0.749 [0.725 / 0.743 / 0.780] | -0.003 / -0.050 / +0.008 | 0.357 | 0.608 | 0.163 | 0.042 |
+| 0.7 (F36) | 0.780 | 0.749 | 0.765 [0.728 / 0.794 / 0.772] | 0 | 0.388 | 0.651 | 0.143 | 0.048 |
+| 1.0 (uniform) | **0.825** | **0.914** | **0.870** [0.897 / 0.887 / 0.824] | +0.169 / +0.093 / +0.053 | 0.856 | **0.804** | **0.110** | 0.001 |
+
+Capture, pursuer exit and timeout are means over all 12 matchups x 3 seeds.
+
+**Reading.**
+- Common-bank J rises with the floor, and uniform sampling (γ = 1.0) is best: +0.105 over F36, higher on all three seeds. The gain is in captures (0.651 -> 0.804), with fewer pursuer exits and almost no timeouts, not in evader self-failures.
+- Pure Hedge (γ = 0.0) is unstable: seed 200 collapses (common bank 0.346, in-campaign J 0.08).
+- With uniform sampling the pursuer beats its own latest evader in 0.75-0.95 of episodes (in-campaign P24 vs E23), against 0.11-0.49 for γ 0.3-0.7 (except F36 s0, 0.865): the uniform campaigns' evaders are weaker against their own pursuers.
+- The bank holds plain-observation F25 / F33 evaders only. This is a screen; γ = 1.0 is evaluated on the full F37 protocol in [F37 amendment 4](#f37-uniform).
+
 <a id="f36-matrix-posthoc"></a>
 
 ## F36 win matrix, movement and cross-play post-hoc (added 2026-12-07; 3 seeds)

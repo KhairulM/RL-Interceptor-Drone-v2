@@ -1,4 +1,4 @@
-"""Export F25 seed 100's final pursuer and last evader without Isaac Sim."""
+"""Export F25 seed 100's final pursuer and last two evaders without Isaac Sim."""
 
 import os
 import sys
@@ -17,6 +17,7 @@ OBS = 28
 EXPORTS = (
     ("pursuer", "pursuer", "pursuer_stage24.pt"),
     ("evader", "evader", "evader_stage25.pt"),
+    ("evader_stage23", "evader", "evader_stage23.pt"),
 )
 
 
