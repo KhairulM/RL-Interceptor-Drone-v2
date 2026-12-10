@@ -679,6 +679,7 @@ class PursuitEvasionController:
         self._last_debug_time = 0.0
         self._raw_config = config
         self._flight_log: Optional[flight_log.FlightLog] = None
+        self._sent_commands: dict = {}           # role -> CTBR command sent this tick (after the rate LPF)
         self._outcome: Optional[str] = None      # how the flight ended (flight_log.OUTCOMES); first one wins
         self._outcome_detail = ''
 
@@ -765,7 +766,9 @@ class PursuitEvasionController:
         if self._flight_log is None:
             return
         pursuer, evader = (own_state, opponent_state) if self.role == 'pursuer' else (opponent_state, own_state)
-        self._flight_log.row(now, pursuer, evader, self._policy_label('evader'))
+        self._flight_log.row(now, pursuer, evader, self._policy_label('evader'),
+                             pursuer_command=self._sent_commands.get('pursuer'),
+                             evader_command=self._sent_commands.get('evader'))
 
     def _finish_flight_log(self) -> None:
         if self._flight_log is None:
@@ -856,12 +859,14 @@ class PursuitEvasionController:
             return False
 
         command = self.agent.send(self.own, action, command)
+        self._sent_commands = {self.role: command}
         log = self.cfg.logging
         if log.debug_obs and now - self._last_debug_time >= log.debug_period_s:
             _log_obs_breakdown(self.metadata, own_state, opponent_state, self.arena_origin, obs)
             self._last_debug_time = now
         if self.opponent_agent is not None:
-            self.opponent_agent.send(self.opponent, opp_action, opp_command)
+            self._sent_commands[self.opponent_role] = self.opponent_agent.send(
+                self.opponent, opp_action, opp_command)
         if log.log_commands:
             rates = command.body_rate_deg.detach().cpu().numpy().reshape(-1)
             logger.info(

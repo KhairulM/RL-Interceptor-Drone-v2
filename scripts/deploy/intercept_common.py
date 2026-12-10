@@ -650,3 +650,5 @@ class DroneState:
     lin_vel: np.ndarray             # (3,) world frame
     ang_vel: np.ndarray             # (3,) body frame (rad/s)
     stamp: float                    # seconds (wall clock)
+    motor_pwm: Optional[np.ndarray] = None   # (4,) motor.m1-m4 (0-65535), Crazyflie only; for flight logs
+    vbat: Optional[float] = None             # pm.vbat (V), Crazyflie only; for flight logs

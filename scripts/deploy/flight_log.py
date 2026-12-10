@@ -7,6 +7,11 @@ writes ``<stem>.csv`` with the outcome filled into every row and removes the par
 Frames and sources: positions are the drones' state estimates in the mocap world frame (arena centre = config
 arena.origin); velocities are the estimators' world-frame velocities (stateEstimate.v*); attitudes are the estimators'
 roll, pitch, yaw in degrees (stateEstimate.q*, ZYX Euler angles, world frame), the attitude the policies see.
+
+Per drone, after evader_policy: cmd_*_rate (deg/s) and cmd_thrust_pwm are the CTBR command sent this tick (after
+flight.command_rate_lpf_tau, before the drone's rate_sign); gyro_* is the measured body rate (gyro.*, deg/s);
+m1-m4 the motor outputs (motor.m*, 0-65535) and vbat the battery voltage (pm.vbat, V). Empty when not available
+(no policy command, e.g. a scripted opponent; or no such log variables).
 """
 from __future__ import annotations
 
@@ -31,6 +36,9 @@ COLUMNS = (
     'evader_roll', 'evader_pitch', 'evader_yaw',
     'evader_policy',
 )
+DIAGNOSTIC_FIELDS = ('cmd_roll_rate', 'cmd_pitch_rate', 'cmd_yaw_rate', 'cmd_thrust_pwm',
+                     'gyro_x', 'gyro_y', 'gyro_z', 'm1', 'm2', 'm3', 'm4', 'vbat')
+COLUMNS += tuple(f'{role}_{f}' for role in ('pursuer', 'evader') for f in DIAGNOSTIC_FIELDS)
 
 
 def approach_velocity(p_pursuer, v_pursuer, p_evader, v_evader) -> float:
@@ -62,6 +70,21 @@ def file_stem(start_wall_time: float, pursuer: str, evader: str) -> str:
     return f'{stamp}-{safe(pursuer)}-vs-{safe(evader)}'
 
 
+def diagnostics(state, command) -> list:
+    """The DIAGNOSTIC_FIELDS cells of one drone: command sent, gyro, motors, battery ('' where missing)."""
+    cells = [''] * 4
+    if command is not None:
+        rates = np.asarray(command.body_rate_deg.detach().cpu().numpy(), float).reshape(-1)
+        cells = [*(f'{r:.1f}' for r in rates), f'{float(command.thrust_pwm.item()):.0f}']
+    ang_vel = getattr(state, 'ang_vel', None)
+    cells += ([f'{x:.1f}' for x in np.degrees(np.asarray(ang_vel, float))] if ang_vel is not None else [''] * 3)
+    motors = getattr(state, 'motor_pwm', None)
+    cells += [f'{x:.0f}' for x in motors] if motors is not None else [''] * 4
+    vbat = getattr(state, 'vbat', None)
+    cells.append(f'{vbat:.3f}' if vbat is not None else '')
+    return cells
+
+
 def outcome_from_safety(reasons) -> 'tuple[str, str]':
     """Map a safety verdict's reasons ('LEVEL: role: text') to (outcome, detail) using the first reason."""
     detail = ' | '.join(reasons)
@@ -88,7 +111,8 @@ class FlightLog:
         self._writer.writerow(COLUMNS)
         self.rows = 0
 
-    def row(self, wall_time: float, pursuer_state, evader_state, evader_policy: str) -> None:
+    def row(self, wall_time: float, pursuer_state, evader_state, evader_policy: str,
+            pursuer_command=None, evader_command=None) -> None:
         pp, pv = np.asarray(pursuer_state.pos, float), np.asarray(pursuer_state.lin_vel, float)
         ep, ev = np.asarray(evader_state.pos, float), np.asarray(evader_state.lin_vel, float)
         self._writer.writerow([
@@ -99,6 +123,8 @@ class FlightLog:
             *(f'{x:.4f}' for x in ep), *(f'{x:.4f}' for x in ev), f'{np.linalg.norm(ev):.4f}',
             *(f'{a:.2f}' for a in euler_deg(evader_state.quat_wxyz)),
             evader_policy,
+            *diagnostics(pursuer_state, pursuer_command),
+            *diagnostics(evader_state, evader_command),
         ])
         self._file.flush()
         self.rows += 1

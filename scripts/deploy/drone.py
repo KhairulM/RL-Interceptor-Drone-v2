@@ -116,6 +116,8 @@ class StateBuffer:
         self._vel = np.zeros(3)
         self._quat_wxyz = np.array([1.0, 0.0, 0.0, 0.0])
         self._ang_vel_body_rad = np.zeros(3)
+        self._motor_pwm: Optional[np.ndarray] = None
+        self._vbat: Optional[float] = None
         self._pos_stamp = 0.0
         self._att_stamp = 0.0
 
@@ -135,6 +137,11 @@ class StateBuffer:
             self._ang_vel_body_rad = np.radians(
                 np.array([gx, gy, gz], dtype=np.float64))
 
+    def update_motors(self, m1, m2, m3, m4, vbat) -> None:
+        with self._lock:
+            self._motor_pwm = np.array([m1, m2, m3, m4], dtype=np.float64)
+            self._vbat = float(vbat)
+
     def snapshot(self) -> Optional[ic.DroneState]:
         """Return the latest state, or ``None`` if no pose has arrived yet."""
         with self._lock:
@@ -146,6 +153,8 @@ class StateBuffer:
                 lin_vel=self._vel.copy(),
                 ang_vel=self._ang_vel_body_rad.copy(),
                 stamp=min(self._pos_stamp, self._att_stamp),
+                motor_pwm=None if self._motor_pwm is None else self._motor_pwm.copy(),
+                vbat=self._vbat,
             )
 
 
@@ -495,6 +504,18 @@ class CrazyflieDrone(Drone):
             ('float', 'float', 'float'),
             self._gyro_cb,
         )
+        # Motor outputs after power distribution (0-65535) and battery voltage, for the flight log only: they show
+        # motor saturation in a loss of control. Optional, so a firmware without these variables still flies.
+        try:
+            self._start_log(
+                'motors',
+                ('motor.m1', 'motor.m2', 'motor.m3', 'motor.m4', 'pm.vbat'),
+                ('uint16_t', 'uint16_t', 'uint16_t', 'uint16_t', 'float'),
+                self._motors_cb,
+            )
+        except KeyError as exc:
+            logger.warning('[%s] Motor/battery log not available (%s); flight log columns stay empty.',
+                           self.name, exc)
 
     def _start_log(self, name, variables, types, callback):
         log_config = LogConfig(name=name, period_in_ms=self.log_period_ms)
@@ -529,6 +550,10 @@ class CrazyflieDrone(Drone):
             data['gyro.y'],
             data['gyro.z'],
         )
+
+    def _motors_cb(self, timestamp, data, logconf_name):
+        self.state.update_motors(
+            data['motor.m1'], data['motor.m2'], data['motor.m3'], data['motor.m4'], data['pm.vbat'])
 
     def _reset_estimator_to_mocap(self) -> Optional[float]:
         """Restart the Kalman filter at the latest mocap pose, heading included; returns that heading (rad).
