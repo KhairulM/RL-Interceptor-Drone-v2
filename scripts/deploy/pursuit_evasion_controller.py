@@ -438,6 +438,8 @@ class PolicyAgent:
         # policy action; the low-pass only shapes the setpoint sent to the firmware.
         self.previous_action = action.detach()
         command = self._smooth(command)
+        # The drone clips thrust at its max_thrust_pwm; clip here too so the returned (logged) command is what is sent.
+        command.thrust_pwm = command.thrust_pwm.clamp(max=drone.max_thrust_pwm)
         drone.send_ctbr(command)
         return command
 
