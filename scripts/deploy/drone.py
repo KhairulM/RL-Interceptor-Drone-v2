@@ -118,6 +118,7 @@ class StateBuffer:
         self._ang_vel_body_rad = np.zeros(3)
         self._motor_pwm: Optional[np.ndarray] = None
         self._vbat: Optional[float] = None
+        self._fw_ctrl: Optional[np.ndarray] = None
         self._pos_stamp = 0.0
         self._att_stamp = 0.0
 
@@ -142,6 +143,11 @@ class StateBuffer:
             self._motor_pwm = np.array([m1, m2, m3, m4], dtype=np.float64)
             self._vbat = float(vbat)
 
+    def update_fw_ctrl(self, roll_rate, pitch_rate, yaw_rate, out_roll, out_pitch, out_yaw) -> None:
+        with self._lock:
+            self._fw_ctrl = np.array([roll_rate, pitch_rate, yaw_rate, out_roll, out_pitch, out_yaw],
+                                     dtype=np.float64)
+
     def snapshot(self) -> Optional[ic.DroneState]:
         """Return the latest state, or ``None`` if no pose has arrived yet."""
         with self._lock:
@@ -155,6 +161,7 @@ class StateBuffer:
                 stamp=min(self._pos_stamp, self._att_stamp),
                 motor_pwm=None if self._motor_pwm is None else self._motor_pwm.copy(),
                 vbat=self._vbat,
+                fw_ctrl=None if self._fw_ctrl is None else self._fw_ctrl.copy(),
             )
 
 
@@ -516,6 +523,19 @@ class CrazyflieDrone(Drone):
         except KeyError as exc:
             logger.warning('[%s] Motor/battery log not available (%s); flight log columns stay empty.',
                            self.name, exc)
+        # The firmware PID controller's rate setpoint and rate PID outputs, for the flight log only: they show what
+        # the firmware tracks and where its correction goes in a loss of control. Optional, like the motor log.
+        try:
+            self._start_log(
+                'fw_ctrl',
+                ('controller.rollRate', 'controller.pitchRate', 'controller.yawRate',
+                 'controller.cmd_roll', 'controller.cmd_pitch', 'controller.cmd_yaw'),
+                ('float',) * 6,
+                self._fw_ctrl_cb,
+            )
+        except KeyError as exc:
+            logger.warning('[%s] Controller log not available (%s); flight log columns stay empty.',
+                           self.name, exc)
 
     def _start_log(self, name, variables, types, callback):
         log_config = LogConfig(name=name, period_in_ms=self.log_period_ms)
@@ -554,6 +574,11 @@ class CrazyflieDrone(Drone):
     def _motors_cb(self, timestamp, data, logconf_name):
         self.state.update_motors(
             data['motor.m1'], data['motor.m2'], data['motor.m3'], data['motor.m4'], data['pm.vbat'])
+
+    def _fw_ctrl_cb(self, timestamp, data, logconf_name):
+        self.state.update_fw_ctrl(
+            data['controller.rollRate'], data['controller.pitchRate'], data['controller.yawRate'],
+            data['controller.cmd_roll'], data['controller.cmd_pitch'], data['controller.cmd_yaw'])
 
     def _reset_estimator_to_mocap(self) -> Optional[float]:
         """Restart the Kalman filter at the latest mocap pose, heading included; returns that heading (rad).

@@ -70,13 +70,13 @@ class FlightLogTest(unittest.TestCase):
             meta = json.load(open(path[:-4] + ".json"))
             self.assertEqual((meta["outcome"], meta["rows"], meta["config"]), ("capture", 2, {"a": 1}))
 
-    def test_logs_commands_gyro_motors_and_battery(self):
+    def test_logs_commands_gyro_motors_battery_and_firmware_controller(self):
         import numpy as np
         import torch
         cmd = SimpleNamespace(body_rate_deg=torch.tensor([[10.0, -250.0, 5.0]]), thrust_pwm=torch.tensor([[52000.0]]))
         p = SimpleNamespace(pos=[0, 0, 1], lin_vel=[0, 0, 0], quat_wxyz=(1.0, 0, 0, 0),
                             ang_vel=np.radians([1.0, -200.0, 3.0]), motor_pwm=np.array([65535, 60000, 30000, 41000]),
-                            vbat=3.912)
+                            vbat=3.912, fw_ctrl=np.array([12.0, 245.5, -30.0, 32767, -32767, 8000]))
         e = st([1, 0, 1], [0, 0, 0])                       # scripted-style opponent: no command, gyro, motors
         with tempfile.TemporaryDirectory() as d:
             log = fl.FlightLog(d, "P", "E", 0.0, {})
@@ -88,6 +88,8 @@ class FlightLogTest(unittest.TestCase):
         self.assertEqual([r[f"pursuer_gyro_{a}"] for a in "xyz"], ["1.0", "-200.0", "3.0"])
         self.assertEqual([r[f"pursuer_m{i}"] for i in range(1, 5)], ["65535", "60000", "30000", "41000"])
         self.assertEqual(r["pursuer_vbat"], "3.912")
+        self.assertEqual([r[f"pursuer_fw_rate_{a}"] for a in ("roll", "pitch", "yaw")], ["12.0", "245.5", "-30.0"])
+        self.assertEqual([r[f"pursuer_fw_out_{a}"] for a in ("roll", "pitch", "yaw")], ["32767", "-32767", "8000"])
         self.assertTrue(all(r[f"evader_{f}"] == "" for f in fl.DIAGNOSTIC_FIELDS))
 
     def test_rejects_unknown_outcome(self):

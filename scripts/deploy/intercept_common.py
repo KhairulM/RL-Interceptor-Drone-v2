@@ -652,3 +652,6 @@ class DroneState:
     stamp: float                    # seconds (wall clock)
     motor_pwm: Optional[np.ndarray] = None   # (4,) motor.m1-m4 (0-65535), Crazyflie only; for flight logs
     vbat: Optional[float] = None             # pm.vbat (V), Crazyflie only; for flight logs
+    fw_ctrl: Optional[np.ndarray] = None     # (6,) firmware PID controller: controller.rollRate/pitchRate/yawRate
+                                             # (rate setpoint, deg/s) and controller.cmd_roll/cmd_pitch/cmd_yaw
+                                             # (rate PID outputs); Crazyflie only; for flight logs

@@ -10,8 +10,10 @@ roll, pitch, yaw in degrees (stateEstimate.q*, ZYX Euler angles, world frame), t
 
 Per drone, after evader_policy: cmd_*_rate (deg/s) and cmd_thrust_pwm are the CTBR command sent this tick (after
 flight.command_rate_lpf_tau, before the drone's rate_sign); gyro_* is the measured body rate (gyro.*, deg/s);
-m1-m4 the motor outputs (motor.m*, 0-65535) and vbat the battery voltage (pm.vbat, V). Empty when not available
-(no policy command, e.g. a scripted opponent; or no such log variables).
+m1-m4 the motor outputs (motor.m*, 0-65535) and vbat the battery voltage (pm.vbat, V); fw_rate_* is the rate
+setpoint the firmware PID controller tracks (controller.*Rate, deg/s, firmware frame: pitch is sign-flipped against
+gyro_y) and fw_out_* its rate PID outputs (controller.cmd_*, int16 range, cmd_yaw after the firmware's sign flip).
+Empty when not available (no policy command, e.g. a scripted opponent; or no such log variables).
 """
 from __future__ import annotations
 
@@ -37,7 +39,8 @@ COLUMNS = (
     'evader_policy',
 )
 DIAGNOSTIC_FIELDS = ('cmd_roll_rate', 'cmd_pitch_rate', 'cmd_yaw_rate', 'cmd_thrust_pwm',
-                     'gyro_x', 'gyro_y', 'gyro_z', 'm1', 'm2', 'm3', 'm4', 'vbat')
+                     'gyro_x', 'gyro_y', 'gyro_z', 'm1', 'm2', 'm3', 'm4', 'vbat',
+                     'fw_rate_roll', 'fw_rate_pitch', 'fw_rate_yaw', 'fw_out_roll', 'fw_out_pitch', 'fw_out_yaw')
 COLUMNS += tuple(f'{role}_{f}' for role in ('pursuer', 'evader') for f in DIAGNOSTIC_FIELDS)
 
 
@@ -71,7 +74,8 @@ def file_stem(start_wall_time: float, pursuer: str, evader: str) -> str:
 
 
 def diagnostics(state, command) -> list:
-    """The DIAGNOSTIC_FIELDS cells of one drone: command sent, gyro, motors, battery ('' where missing)."""
+    """The DIAGNOSTIC_FIELDS cells of one drone: command sent, gyro, motors, battery, firmware controller ('' where
+    missing)."""
     cells = [''] * 4
     if command is not None:
         rates = np.asarray(command.body_rate_deg.detach().cpu().numpy(), float).reshape(-1)
@@ -82,6 +86,8 @@ def diagnostics(state, command) -> list:
     cells += [f'{x:.0f}' for x in motors] if motors is not None else [''] * 4
     vbat = getattr(state, 'vbat', None)
     cells.append(f'{vbat:.3f}' if vbat is not None else '')
+    fw = getattr(state, 'fw_ctrl', None)
+    cells += [f'{x:.1f}' for x in fw[:3]] + [f'{x:.0f}' for x in fw[3:]] if fw is not None else [''] * 6
     return cells
 
 
