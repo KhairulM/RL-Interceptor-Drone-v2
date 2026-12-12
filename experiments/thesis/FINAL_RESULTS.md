@@ -290,9 +290,31 @@ Offline, on the recordings used to train our estimator; the predictor is fed its
   - Its campaigns collapse late: from stage 14 the pursuer neutralises its newest evader in only 0.24 of episodes, and timeouts reach 0.66.
   - Its evaders are about as hard as the MLP campaign's, so the collapse is a weaker pursuer, not harder opponents.
   - The registered head-to-head that picked the MLP for the RLS variant (score 0.635 vs 0.465) used F37's original final set (stage-23 and stage-25 evaders) ([RESULTS § F39](RESULTS.md#f39)).
-- **A better estimate at test time helps without retraining.**
-  - The full-data MLP raises the RLS variant's J by +0.039 to +0.066 on every J measure, on all seeds; the switch-test time drops by 0.83 s.
-  - It raises the fixed variant's J by +0.03 to +0.05.
+
+**Full-data estimator swap at evaluation.** F37 also evaluated the same F35 and F36 pursuers after replacing their capped F34 MLP with F38's MLP trained without the 1.5M-window cap (about 6.9M training windows). The policies were **not retrained**: V1_full retains a fixed readout and V2_full uses live RLS. These are Hedge γ = 0.7 pursuers, not the uniform campaigns in § B. Offline test error falls from 0.160 to 0.129 m/s with a fixed readout and from 0.150 to 0.126 m/s with RLS ([RESULTS § F34/F38](RESULTS.md#f38), [F37](RESULTS.md#f37)).
+
+The condition means are in the closed-loop table above. Paired full-data minus capped-estimator differences follow; * means the difference has the same sign on all three seeds. Generalisation metrics use the post-hoc stage-23 re-analysis ([RESULTS § stage-23 re-analysis](RESULTS.md#final-s23)).
+
+| contrast | post-switch J ↑ | failure-penalized time (s) ↓ | exploitability, thesis / Roncero ↓ | final-set J ↑ | cross-bank J ↑ | common-bank J ↑ |
+|---|---:|---:|---|---:|---:|---:|
+| V1_full − V1 | +0.039* | −0.45 | −0.042 / +0.001 | +0.045* | +0.029* | +0.028* |
+| V2_full − V2 | +0.066* | −0.83* | −0.015 / −0.025* | +0.046* | +0.042* | +0.039* |
+
+- **A more accurate estimator improves J without policy retraining:** both swaps improve post-switch, final-set, cross-bank and common-bank J on every seed.
+- The swaps face the original pursuers' exploiters; no attacker was retrained against the full-data estimator. The exploitability results therefore do not measure a newly adapted response. These tests show the effect of replacing the input at evaluation, not of training a new policy with the full-data estimator.
+
+**Test-time RLS ablation (V1+live).** V1+live uses the same fixed-readout-trained F35 pursuers and estimator as V1, but enables RLS only at evaluation (δ = 0.01, λ = 0.999). This completes the training-readout × evaluation-readout comparison. All four conditions below use the Hedge γ = 0.7 campaigns, not the uniform campaigns in § B. Values are means over three seeds; final-set and common-bank J use the stage-23 re-analysis ([RESULTS § F37](RESULTS.md#f37), [stage-23 re-analysis](RESULTS.md#final-s23)).
+
+| pursuer | RLS during training | RLS at evaluation | post-switch J ↑ | failure-penalized time (s) ↓ | exploitability, thesis / Roncero ↓ | final-set J ↑ | common-bank J ↑ |
+|---|---|---|---:|---:|---|---:|---:|
+| V1 | off | off | 0.641 | 7.31 | 0.780 / 0.727 | 0.649 | 0.546 |
+| V1+live | off | on | 0.640 | 7.40 | 0.777 / 0.708 | 0.655 | 0.547 |
+| V2_frozen | on | off | 0.654 | 6.82 | 0.698 / 0.728 | 0.662 | 0.597 |
+| V2 | on | on | 0.652 | 6.88 | 0.692 / 0.715 | 0.662 | 0.595 |
+
+- **Enabling RLS only at evaluation gives little change:** V1+live − V1 is −0.001 post-switch J, +0.005 final-set J and +0.001 common-bank J; failure-penalized time rises by 0.10 s on average, with the same sign on all three seeds. Paired differences are computed before rounding.
+- **Freezing RLS at evaluation also gives little change for RLS-trained pursuers:** V2 − V2_frozen is −0.001 post-switch J and −0.002 common-bank J. Training-mode comparisons involve separately trained policies, not a test-time intervention on the same policy.
+- V1+live is evaluated against V1's exploiters, trained against the frozen readout; its exploitability does not measure a newly trained response to live RLS. The registered F37 predictions both held on the original final set: the mean V1+live effect stayed within ±0.02 on the three J measures, and the full-data estimator improved final-set J more than V1+live on every seed.
 
 ### D3. Hedge uniform-floor ablation (γ)
 
