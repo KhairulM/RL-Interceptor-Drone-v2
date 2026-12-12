@@ -5,9 +5,12 @@
   final set   = stage-23 evaders of F23 / F24 / F27 / F25, own campaign excluded, equal weight per campaign;
   common bank = for a pursuer of seed s, the stage-23 evaders of all five cross-bank families from the other two seeds
                 (the same 10 evaders for every pursuer of that seed), equal weight per family.
+- Uniform arms are evaluated against the same Hedge-era benchmark pools; their own campaigns are not in those pools,
+  so their cross/final pools do not exclude the corresponding Hedge campaign. The common bank remains the same 10
+  stage-23 opponents per seed.
 - AMSPBH evaders (chart 5): stage-23 F25 evaders from the other two seeds (never the AMSPBH pursuer's own campaign).
 - Estimator w/ RLS evaders (chart 6): stage-23 F36 evaders from the other two seeds.
-- Chart 9: J against the stage-23 evaders of each variant (F36 / F35 / F33 / F25, other seeds).
+- Chart 9: uniform pursuers against the Hedge-era stage-23 evader sources (F36 / F35 / F33 / F25).
 - APF evader (chart 4 group, chart 7): scripted `apf_evader` (Sanchez Roncero et al. 2026; F37 amendment 3), one
   evaluation per pursuer (`evals/{cond}_s{seed}_apf.json`).
 - Switch test unchanged (stage-25 final evaders). Failure-penalized time: among episodes alive at the switch, time from
@@ -45,19 +48,42 @@ EV = os.path.join(F37, "evals")
 OUT = os.path.join(REPO, "experiments/thesis/final_results")
 SP = os.path.join(REPO, "scripts/selfplay/outputs")
 SEEDS = (0, 100, 200)
-CONDS = ("V2", "V1", "B2", "B1", "V3", "V2_frozen", "V1_live", "V1_full", "V2_full", "V2_uniform")
-MAIN = ("V2", "V1", "B2", "B1")
-NAMES = {"V2": "Estimator w/ RLS", "V1": "Estimator w/o RLS", "B2": "Plain", "B1": "AMSPBH",
-         "V2_uniform": "Estimator w/ RLS, uniform sampling"}
-COLORS = {"V2": "#D55E00", "V1": "#2878B5", "B2": "#009E73", "B1": "#7B4DA3", "V2_uniform": "#E69F00"}
+CONDS = ("V2", "V1", "B2", "B1", "V3", "V2_frozen", "V1_live", "V1_full", "V2_full", "V2_uniform",
+         "V1_uniform", "B2_uniform")
+MAIN = ("V2_uniform", "V1_uniform", "B2_uniform", "B1")
+NAMES = {
+    "V2": "Estimator w/ RLS, Hedge",
+    "V1": "Estimator w/o RLS, Hedge",
+    "B2": "Plain, Hedge",
+    "B1": "AMSPBH",
+    "V2_uniform": "Estimator w/ RLS",
+    "V1_uniform": "Estimator w/o RLS",
+    "B2_uniform": "Plain",
+}
+COLORS = {
+    "V2": "#E69F00",
+    "V1": "#8BB3D5",
+    "B2": "#66BFA3",
+    "B1": "#7B4DA3",
+    "V2_uniform": "#D55E00",
+    "V1_uniform": "#2878B5",
+    "B2_uniform": "#009E73",
+}
 D4 = os.path.join(REPO, "experiments/thesis/D4_hedge_uniform_floor")
 CROSS_FAMILIES = ("F25", "F33", "F35", "F39", "F36")
 OUTCOMES = ("capture", "evader_crash", "evader_oob", "pursuer_crash", "pursuer_oob", "timeout")
 STEP_DT, MAX_STEPS = 0.02, 750
 SWITCH_STEPS = (25, 50, 75, 100)
 SWITCH_DIRECTIONS = ("f27_to_plain", "plain_to_f27")
-WINRATE = {"V2": "thesis-F36-v7-est-rls", "V1": "thesis-F35-v7-est-fixed", "B2": "thesis-F33-v7-plain",
-           "B1": "thesis-F25-roncero-z22-15s"}
+WINRATE = {
+    "V2": "thesis-F36-v7-est-rls",
+    "V1": "thesis-F35-v7-est-fixed",
+    "B2": "thesis-F33-v7-plain",
+    "B1": "thesis-F25-roncero-z22-15s",
+    "V2_uniform": "thesis-D4-hedge-g10",
+    "V1_uniform": "thesis-D5-uniform-est-fixed",
+    "B2_uniform": "thesis-D5-uniform-plain",
+}
 
 
 def _load(path):
@@ -117,9 +143,10 @@ def add_amspbh_outcomes(res):
             for pool_key, saved_key in (("j", "amspbh_evaders_j"), ("capture", "amspbh_evaders_capture")):
                 if abs(p[pool_key] - row[saved_key]) > 1e-12:
                     raise ValueError(f"{cond} seed {seed}: saved {saved_key} differs from its source matchups")
-            for outcome in ("evader_oob", "evader_crash"):
+            for outcome in ("evader_oob", "evader_crash", "timeout"):
                 row[f"amspbh_evaders_{outcome}"] = p["outcomes"][outcome]
-        for outcome in ("evader_oob", "evader_crash"):
+            row["amspbh_evaders_evader_fail"] = p["outcomes"]["evader_oob"] + p["outcomes"]["evader_crash"]
+        for outcome in ("evader_oob", "evader_crash", "timeout", "evader_fail"):
             key = f"amspbh_evaders_{outcome}"
             res[cond]["mean"][key] = float(np.mean([per[str(seed)][key] for seed in SEEDS]))
 
@@ -135,8 +162,23 @@ def add_rls_evader_outcomes(res):
             row["rls_evaders_capture"] = p["capture"]
             row["rls_evaders_timeout"] = p["outcomes"]["timeout"]
             row["rls_evaders_pursuer_fail"] = p["outcomes"]["pursuer_oob"] + p["outcomes"]["pursuer_crash"]
-        for metric in ("j", "capture", "timeout", "pursuer_fail"):
+            row["rls_evaders_evader_fail"] = p["outcomes"]["evader_oob"] + p["outcomes"]["evader_crash"]
+        for metric in ("j", "capture", "timeout", "pursuer_fail", "evader_fail"):
             key = f"rls_evaders_{metric}"
+            res[cond]["mean"][key] = float(np.mean([per[str(seed)][key] for seed in SEEDS]))
+
+
+def add_apf_outcomes(res):
+    """Reconstruct chart-7 rates from the saved APF outcomes."""
+    for cond in MAIN:
+        per = res[cond]["per_seed"]
+        for seed in SEEDS:
+            row = per[str(seed)]
+            outcomes = row["outcomes_apf"]
+            row["apf_timeout"] = outcomes["timeout"]
+            row["apf_evader_fail"] = outcomes["evader_oob"] + outcomes["evader_crash"]
+        for metric in ("timeout", "evader_fail"):
+            key = f"apf_{metric}"
             res[cond]["mean"][key] = float(np.mean([per[str(seed)][key] for seed in SEEDS]))
 
 
@@ -265,14 +307,21 @@ def analyse():
                         "amspbh_evaders_capture": p["amspbh_evaders"]["capture"],
                         "amspbh_evaders_evader_oob": p["amspbh_evaders"]["outcomes"]["evader_oob"],
                         "amspbh_evaders_evader_crash": p["amspbh_evaders"]["outcomes"]["evader_crash"],
+                        "amspbh_evaders_timeout": p["amspbh_evaders"]["outcomes"]["timeout"],
+                        "amspbh_evaders_evader_fail": p["amspbh_evaders"]["outcomes"]["evader_oob"]
+                        + p["amspbh_evaders"]["outcomes"]["evader_crash"],
                         "rls_evaders_j": p["rls_evaders"]["j"],
                         "rls_evaders_capture": p["rls_evaders"]["capture"],
                         "rls_evaders_timeout": p["rls_evaders"]["outcomes"]["timeout"],
                         "rls_evaders_pursuer_fail": p["rls_evaders"]["outcomes"]["pursuer_oob"]
                         + p["rls_evaders"]["outcomes"]["pursuer_crash"],
+                        "rls_evaders_evader_fail": p["rls_evaders"]["outcomes"]["evader_oob"]
+                        + p["rls_evaders"]["outcomes"]["evader_crash"],
                         "apf_j": ap["j"], "apf_capture": ap["capture"], "outcomes_apf": ap["outcomes"],
                         "apf_evader_oob": ap["outcomes"]["evader_oob"],
                         "apf_evader_crash": ap["outcomes"]["evader_crash"],
+                        "apf_timeout": ap["outcomes"]["timeout"],
+                        "apf_evader_fail": ap["outcomes"]["evader_oob"] + ap["outcomes"]["evader_crash"],
                         "outcomes_exploiter_thesis": ex["v7"]["outcomes"], "outcomes_common": p["common"]["outcomes"],
                         "cross_by_family": p["cross_by_family"]}
             for step in SWITCH_STEPS:
@@ -291,7 +340,11 @@ def analyse():
         res[cond] = {"mean": mean, "per_seed": dict(zip(map(str, SEEDS), per))}
     contrasts = {}
     for a, b in (("V2", "B2"), ("V1", "B2"), ("V2", "V1"), ("B2", "B1"), ("V2", "B1"), ("V1", "B1"), ("V3", "V1"),
-                 ("V2", "V2_frozen"), ("V1_live", "V1"), ("V1_full", "V1"), ("V2_full", "V2"), ("V2_uniform", "V2")):
+                 ("V2", "V2_frozen"), ("V1_live", "V1"), ("V1_full", "V1"), ("V2_full", "V2"),
+                 ("V2_uniform", "V2"), ("V1_uniform", "V1"), ("B2_uniform", "B2"),
+                 ("V2_uniform", "V1_uniform"), ("V1_uniform", "B2_uniform"),
+                 ("V2_uniform", "B2_uniform"), ("V2_uniform", "B1"), ("V1_uniform", "B1"),
+                 ("B2_uniform", "B1")):
         contrasts[f"{a}-{b}"] = {}
         for k, v in res[a]["mean"].items():
             if isinstance(v, float):
@@ -423,37 +476,37 @@ def chart_hedge_floor(c):
 
 def chart_amspbh(c):
     chart_grouped(c, ("amspbh_evaders_j", "amspbh_evaders_capture",
-                      "amspbh_evaders_evader_oob", "amspbh_evaders_evader_crash"),
-                  ("Neutralization rate J", "Capture", "Evader exit", "Evader crash"),
+                      "amspbh_evaders_timeout", "amspbh_evaders_evader_fail"),
+                  ("Neutralization rate J", "Capture", "Timeout", "Evader exit + crash"),
                   "Against AMSPBH evaders", "Rate", 1.0, "{:.3f}", "fig5_amspbh_evaders.png",
-                  "Stage-23 AMSPBH evaders from the other two seeds. Outcome flags can co-occur; "
-                  "J is their union, not the sum of rates.", width=12)
+                  "Stage-23 AMSPBH evaders from the other two seeds. Exit + crash is the sum of event rates; "
+                  "flags can co-occur. J is the union of capture, exit and crash.", width=12)
 
 
 def chart_rls_evaders(c):
-    chart_grouped(c, ("rls_evaders_j", "rls_evaders_capture", "rls_evaders_timeout", "rls_evaders_pursuer_fail"),
-                  ("Neutralization rate J", "Capture", "Timeout", "Pursuer exit or crash"),
+    chart_grouped(c, ("rls_evaders_j", "rls_evaders_capture", "rls_evaders_timeout", "rls_evaders_evader_fail"),
+                  ("Neutralization rate J", "Capture", "Timeout", "Evader exit + crash"),
                   "Against Estimator w/ RLS evaders", "Rate", 1.0, "{:.3f}", "fig6_rls_evaders.png",
-                  "Stage-23 F36 evaders from the other two seeds. J is the union of capture, "
-                  "evader crash and evader exit; outcome flags can co-occur.", width=12)
+                  "Stage-23 F36 evaders from the other two seeds. Exit + crash is the sum of event rates; "
+                  "flags can co-occur. J is the union of capture, exit and crash.", width=12)
 
 
 def chart_evader_sources(c):
     chart_grouped(c, tuple(f"evsrc_{src}_j" for src, _ in EVADER_SOURCES),
                   tuple(f"{NAMES[src]} evaders" for src, _ in EVADER_SOURCES),
-                  "Neutralization rate against stage-23 evaders of each variant (↑)",
+                  "Neutralization rate against Hedge-trained stage-23 evader sources (↑)",
                   "Neutralization rate J", 1.0, "{:.3f}", "fig9_evader_sources.png",
-                  "Stage-23 evaders from the other two seeds, the same opponents for every pursuer of a seed.",
+                  "F36 / F35 / F33 / F25 benchmark evaders from the other two seeds, the same opponents for every pursuer of a seed.",
                   width=11)
 
 
 def chart_apf(c):
-    chart_grouped(c, ("apf_j", "apf_capture", "apf_evader_oob", "apf_evader_crash"),
-                  ("Neutralization rate J", "Capture", "Evader exit", "Evader crash"),
+    chart_grouped(c, ("apf_j", "apf_capture", "apf_timeout", "apf_evader_fail"),
+                  ("Neutralization rate J", "Capture", "Timeout", "Evader exit + crash"),
                   "Against the APF evader", "Rate", 1.0, "{:.3f}", "fig7_apf_evader.png",
                   "Scripted artificial-potential-field evader (Sanchez Roncero et al. 2026), tracked without velocity "
-                  "feed-forward and at a constant heading. Outcome flags can co-occur; J is their union, not the sum "
-                  "of rates.", width=12)
+                  "feed-forward and at a constant heading. Exit + crash sums event rates; flags can co-occur. "
+                  "J is the union of capture, exit and crash.", width=12)
 
 
 STAGE_METRICS = (("Neutralization rate J", lambda m: m["neutralization_rate"]),
@@ -473,7 +526,7 @@ def in_campaign_by_stage(cond, seed):
 
 def chart_stage_curves(name="fig8_by_evader_stage.png"):
     data = {c: {s: in_campaign_by_stage(c, s) for s in SEEDS} for c in MAIN}
-    stages = sorted(data["V2"][0])
+    stages = sorted(data[MAIN[0]][0])
     assert stages == list(range(1, 24, 2)), stages
     fig, axes = plt.subplots(1, len(STAGE_METRICS), figsize=(14, 4.8), layout="constrained", sharex=True)
     for ax, (label, get) in zip(axes, STAGE_METRICS):
@@ -511,8 +564,8 @@ def charts(res, include_apf=True):
                   "{:.3f}", "fig3_exploitability.png",
                   "One exploiter per pursuer and rule, trained 100M frames against the frozen stage-24 pursuer.")
     keys, groups = ("final_j", "cross_j", "common_j"), ("Final set", "Cross bank", "Common bank")
-    note = ("Stage-23 evaders. Final: F23 / F24 / F27 / F25. Cross: final campaigns excluding own. "
-            "Common: the same 10 evaders for every pursuer of a seed.")
+    note = ("Stage-23 evaders. Final: F23 / F24 / F27 / F25. Cross: the five Hedge-era benchmark campaigns; "
+            "uniform campaigns are not in those pools. Common: the same 10 other-seed evaders for every pursuer.")
     if include_apf:
         keys += ("apf_j",)
         groups += ("APF evader",)
@@ -539,14 +592,16 @@ def winrate():
                         "--no-cell-values"],
                        check=True)
     winrate_combined()
+    winrate_combined(("V2", "V1", "B2", "B1"), "winrate_hedge_combined.png")
+    winrate_combined(("V2", "V2_uniform"), "winrate_uniform_vs_hedge.png")
 
 
-def winrate_combined():
+def winrate_combined(conds=MAIN, name="winrate_combined.png"):
     sys.path.insert(0, os.path.join(REPO, "scripts/selfplay"))
     from plot_winrate_matrix import load_mean_matrix
 
-    fig, axes = plt.subplots(1, len(MAIN), figsize=(22, 6), layout="constrained")
-    for ax, cond in zip(axes, MAIN):
+    fig, axes = plt.subplots(1, len(conds), figsize=(5.5 * len(conds), 6), layout="constrained")
+    for ax, cond in zip(axes, conds):
         dbs = [os.path.join(SP, f"{WINRATE[cond]}-s{s}", "db") for s in SEEDS]
         purs, evad, mat, _ = load_mean_matrix(dbs)
         im = ax.imshow(mat, cmap="viridis", vmin=0, vmax=1, aspect="equal")
@@ -558,7 +613,7 @@ def winrate_combined():
         ax.set_xlabel("Evader generation")
     axes[0].set_ylabel("Pursuer generation")
     fig.colorbar(im, ax=axes, label="Neutralization rate J", shrink=0.85)
-    _save(fig, "winrate_combined.png")
+    _save(fig, name)
 
 
 def main():
@@ -571,6 +626,7 @@ def main():
         res = _load(os.path.join(OUT, "final_results.json"))
         add_amspbh_outcomes(res["conditions"])
         add_rls_evader_outcomes(res["conditions"])
+        add_apf_outcomes(res["conditions"])
         add_switch_breakdown(res["conditions"])
     else:
         res = analyse()

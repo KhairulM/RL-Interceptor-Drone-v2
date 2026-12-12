@@ -14,11 +14,11 @@ import f37_final_eval as f37
 COND = "V2_uniform"
 
 
-def jobs():
-    camps, p_ov = f37.arm(COND)[:2]
-    out = f37.jobs((COND,))
+def jobs(cond=COND):
+    camps, p_ov = f37.arm(cond)[:2]
+    out = f37.jobs((cond,))
     for seed, camp in zip(f37.SEEDS, camps):
-        path = os.path.join(f37.ROOT, "evals", f"{COND}_s{seed}_apf.json")
+        path = os.path.join(f37.ROOT, "evals", f"{cond}_s{seed}_apf.json")
         out.append(("pool", path, None, (apf.OPP, f37._pursuer_ckpt(camp), seed + 1000, p_ov, None)))
     return out
 

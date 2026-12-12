@@ -35,6 +35,9 @@ EXPLOITER_RULES = {"v7": (THESIS_TASK, 13000), "roncero": (RONCERO_TASK, 13500)}
 CONDS = ("B1", "B2", "V1", "V3", "V2", "V2_frozen", "V1_full", "V2_full", "V1_live")
 # Amendment 4: evaluated by f37_uniform_eval.py, not part of CONDS (the registered analysis is unchanged).
 UNIFORM = tuple(f"thesis-D4-hedge-g10-s{s}" for s in SEEDS)
+# D5 (2026-12-11): F35's (V1) and F33's (B2) setups with uniform sampling (gamma = 1.0); evaluated by d5_uniform_v1_b2.py.
+UNIFORM_V1 = tuple(f"thesis-D5-uniform-est-fixed-s{s}" for s in SEEDS)
+UNIFORM_B2 = tuple(f"thesis-D5-uniform-plain-s{s}" for s in SEEDS)
 
 
 def arm(cond):
@@ -60,6 +63,11 @@ def arm(cond):
     if cond == "V2_uniform":              # D4 gamma = 1.0 (uniform sampling), F36 otherwise (amendment 4, 2026-12-10)
         o = f39.f36_overrides(freeze=False)
         return UNIFORM, o["pursuer"], o["evader"], "V2_uniform", f33.CAMPAIGNS
+    if cond == "V1_uniform":              # D5: F35 with uniform sampling
+        o = f34.estimator_overrides(True)
+        return UNIFORM_V1, o["pursuer"], o["evader"], "V1_uniform", f33.CAMPAIGNS
+    if cond == "B2_uniform":              # D5: F33 with uniform sampling
+        return UNIFORM_B2, [], [], "B2_uniform", f33.CAMPAIGNS
     o = f39.f36_overrides(freeze=cond == "V2_frozen")
     return f3536.campaigns("F36"), o["pursuer"], o["evader"], "V2", f33.CAMPAIGNS
 

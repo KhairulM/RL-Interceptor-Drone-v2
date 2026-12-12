@@ -79,13 +79,19 @@ Date: 2026-11-08. Sources: arXiv abstract and HTML pages, proceedings pages, and
 ## B. League and exploiter structures (target the pursuer's exploitability directly)
 
 ### B1. AlphaStar league: main exploiters and league exploiters
-- **Citation:** O. Vinyals, I. Babuschkin, W. M. Czarnecki, et al. "Grandmaster level in StarCraft II using multi-agent reinforcement learning." *Nature* 575:350–354, 2019. Verified via the DeepMind blog and a survey; the DOI 10.1038/s41586-019-1724-z is from memory, **[unverified]**.
+- **Citation:** O. Vinyals, I. Babuschkin, W. M. Czarnecki, et al. "Grandmaster level in StarCraft II using multi-agent reinforcement learning." *Nature* 575:350–354, 2019. Verified via the DeepMind blog and a survey; DOI 10.1038/s41586-019-1724-z (matches the Nature article URL nature.com/articles/s41586-019-1724-z).
 - **Mechanism:**
   - Main agents train against themselves and all past players.
   - **Main exploiters** train only against the current main agents. They join the pool once they win often, and are then **reset**.
   - **League exploiters** train against the whole league to find global blind spots.
   - DeepMind's stated rationale: "playing to win is insufficient"; exploiters exist to expose the main agent's weaknesses.
   - The exact matchmaking percentages and PFSP weighting functions are **[unverified]**: I could not open the Methods section and did not quote them.
+  - **Verified 2026-12-11** from DeepMind's unformatted full text (storage.googleapis.com/deepmind-media/research/alphastar/AlphaStar_unformatted.pdf, Methods "Prioritised Fictitious Self-Play" and "Populating the League"):
+    - PFSP: opponent B is drawn from candidate set C with probability f(P[A beats B]) / Σ_{C∈C} f(P[A beats C]), with A the *learning* agent. The payoff estimates are continuously re-evaluated ("giving agents up-to-date information about their performance against all players").
+    - Default f_hard(x) = (1 − x)^p, "p ∈ ℝ+ controls how entropic the resulting distribution is"; the value of p is not given in the main text or Methods. Rationale: FSP wastes games on opponents "defeated in almost 100% of games"; f_hard is "a form of smooth approximation of max-min optimisation, as opposed to max-avg that FSP imposes", and stops rare strong exploits from being ignored by a uniform mixture.
+    - f_var(x) = x(1 − x) ("opponents around its own level") is used "for main exploiters and struggling main agents", because only playing the hardest opponents "can waste games against much stronger opponents".
+    - Main agents: "35% SP, 50% PFSP against all past players in the League, and an additional 15% of PFSP matches against forgotten main players the agent can no longer beat and past main exploiters" (15% goes to SP if there are none). League exploiters: PFSP, added at > 70% wins over the League or after 2·10^9 steps, 25% reset chance. Main exploiters: play the current main agents; half the time, and if the win probability is below 20%, PFSP with f_var over main-agent players.
+    - Ablation (Fig. 3C/D; simplified setup: one map, Protoss mirror, 10^10 steps, main agents only): test Elo pFSP+SP 1540, SP 1519, pFSP 1273, FSP 1143; minimum win rate against past versions (forgetting proxy) 71% / 46% / 70% / 69%. Extended Data Fig. 5: "PFSP based training outperforms FSP under all measures considered" (stronger population, less exploitable, better final agent against the League).
 - **How quality is kept:** Role separation. Diversity-seeking and exploitative agents are *separate* from the main agent, so the main agent's objective is never diluted.
 - **Evidence:** Grandmaster level, above 99.8% of ranked players. I found no clean, verified ablation isolating the exploiters' effect.
 - **Fit to our setup:** **Best structural match.**

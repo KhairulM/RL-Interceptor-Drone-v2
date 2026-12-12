@@ -25,6 +25,8 @@ EXPERIMENTS = {
     "F37": "f37_final_eval:run_f37",
     "F37apf": "f37_apf_eval:run_f37_apf",
     "F37uni": "f37_uniform_eval:run_f37_uniform",
+    "F37xu": "f37_cross_uniform:run_f37_cross_uniform",
+    "D5": "d5_uniform_v1_b2:run_d5",
     "F38": "f38_gru_estimator:run_f38",
     "F38b": "f38_gru_estimator:run_f38b",
     "F39": "f39_gru_sp:run_f39",

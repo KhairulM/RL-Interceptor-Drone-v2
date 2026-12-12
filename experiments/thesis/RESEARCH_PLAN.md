@@ -151,6 +151,15 @@ Pool split (§5) fixed before any D-run.
 - **Queue and resources.** The three `thesis-d4-lane{0,1,2}` workers use `THESIS_MAX_ISAAC=3`. On 2026-12-08, the user authorized using free Isaac slots while F39/F37 continue. D4 only requires the retained F39 head-to-head decision (for selecting F36's estimator); F39 campaign completion and updated F37 results are not D4 data dependencies. Run the gamma-0.3 smoke first.
 - **Status.** Running from 2026-12-08 under the queue amendment; smoke first. Outputs: `D4_hedge_uniform_floor/{results.json,summary.md}`.
 
+#### D5_uniform_v1_b2 (registered 2026-12-11 11:10 KST, user request, after F37 amendment 4)
+- **Question.** Does uniform opponent sampling also beat Hedge γ 0.7 for the other two thesis-rule pursuers: Estimator w/o RLS (V1, F35's setup) and Plain (B2, F33's setup)? F37 amendment 4 showed it for Estimator w/ RLS only.
+- **Design.** F35's and F33's campaigns unchanged (V7, 26 stages x 50M, same estimator overrides for F35, same seeds 0 / 100 / 200) except `hedge_gamma` = 1.0 on both roles, i.e. uniform sampling over the pool, as D4's γ = 1.0 arm. 6 new campaigns `thesis-D5-uniform-{est-fixed,plain}-s{0,100,200}`. No smoke: `hedge_gamma` is D4-tested and both setups have run unchanged.
+- **Evaluation.** Conditions `V1_uniform` (evaluated as V1: readout fixed) and `B2_uniform` (as B2) through the full F37 protocol, exactly as V2_uniform in [F37 amendment 4](#f37): own thesis-rule and Roncero-rule exploiters (100M frames), switch test with the same partners, fixed controls, cross bank (no D5 campaign in it), final set, APF evader; 69 jobs per arm. Analysis with the stage-23 pools of the final re-analysis (`final_results_figs.py`). No existing number changes.
+- **Contrasts.** V1_uniform − V1 and B2_uniform − B2 on every F37 / FINAL_RESULTS measure.
+- **Predictions (registered before any D5 data, from F37 amendment 4).** (1) V1_uniform − V1 > 0 and (2) B2_uniform − B2 > 0 on common-bank J (stage-23 pools), each on all three seeds. Everything else is descriptive.
+- **Cost.** 6 campaigns x ~11 h on three Isaac slots (~22 h), then 138 evaluation jobs incl. 12 exploiters (~6 h). Driver `exps/d5_uniform_v1_b2.py` (`run.py --exp D5`), lanes `thesis-d5-lane{0,1,2}`.
+- **Status.** Complete 2026-12-12 15:17 KST; results analyzed and prediction scored 2026-12-12. The V1 prediction held; the B2 prediction did not. See [RESULTS § D5](RESULTS.md#d5-uniform-v1-b2).
+
 ### Phase A: online adaptation
 
 Settings: **S1** within-episode (state reset per episode); **S2** across-episode (30 consecutive episodes vs the same evader, area under `J` vs episode index); **S3** switch (evader switches at t = 0.5 s; recovery time).
@@ -854,6 +863,7 @@ PSRO is necessary to separate the diversity contribution from switching the meta
   - *Contrast.* V2_uniform - V2 (uniform vs Hedge gamma 0.7, same everything else) on every F37 / FINAL_RESULTS measure, with the stage-23 pools of the final re-analysis.
   - *Prediction (registered before any V2_uniform F37 data, from D4's screen).* V2_uniform - V2 > 0 on common-bank J (stage-23 pools) on all three seeds. Everything else is descriptive.
   - *Cost.* Per seed: 2 switch + 2 fixed + 2 exploiters (+ 2 evaluations) + 8 cross + 6 final + 1 APF; 63 evaluations and 6 exploiters, about 3 h on three Isaac slots. Nothing else is running.
+  - *Outcome (2026-12-10 16:48 KST).* Done, 69 jobs. **Prediction held:** common-bank J 0.679 vs 0.595 (+0.056 / +0.137 / +0.057). Descriptive: post-switch J +0.164, failure-penalized time −2.56 s, final set +0.109 (all seeds); exploitability mixed (+0.045 thesis rule, +0.001 Roncero rule); against F36 evaders −0.033 (mixed). [Results](RESULTS.md#f37-uniform).
 
 <a id="f38"></a>
 #### F38_gru_estimator (registered 2026-12-03 13:45 KST, user request; offline, no Isaac)

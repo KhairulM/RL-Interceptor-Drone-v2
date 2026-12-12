@@ -226,3 +226,21 @@ def test_f37_v2_uniform_is_d4_gamma1_with_v2_evaluation(mods, monkeypatch):
     assert len(cross) == 15 and not any("D4" in c for c in cross)
     sw = [j for j in jobs if j[0] == "switch"]
     assert [e["id"] for e in sw[0][3][0]] == [e["id"] for e in f37.jobs(("V2",), ("switch",))[0][3][0]]
+
+
+def test_d5_uniform_v1_b2_arms_match_v1_b2_evaluation(mods):
+    _, f37 = mods
+    import d5_uniform_v1_b2 as d5
+    import f37_uniform_eval as uni
+    for cond, base, tag in (("V1_uniform", "V1", "est-fixed"), ("B2_uniform", "B2", "plain")):
+        camps, p_ov, e_ov, owner, plain = f37.arm(cond)
+        b = f37.arm(base)
+        assert camps == tuple(f"thesis-D5-uniform-{tag}-s{s}" for s in (0, 100, 200)) == d5.ARMS[cond][0]
+        assert (p_ov, e_ov, plain) == (b[1], b[2], b[4]) and owner == cond and cond not in f37.CONDS
+        jobs = uni.jobs(cond)
+        assert Counter(j[0] for j in jobs) == {"switch": 6, "fixed": 6, "exploiter": 6, "eval": 6, "pool": 45}
+        assert all(os.path.basename(j[1]).startswith(f"{cond}_s") for j in jobs)
+        cross = {e["id"].split("/")[0] for j in jobs if "_s0_cross_" in j[1] for e in j[3][0]}
+        assert len(cross) == 15 and not any("D5" in c for c in cross)
+    assert d5.ARMS["V1_uniform"][1]() == f37.f34.estimator_overrides(True)
+    assert d5.ARMS["B2_uniform"][1]() is None

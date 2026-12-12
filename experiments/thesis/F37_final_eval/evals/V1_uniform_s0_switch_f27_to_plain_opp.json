@@ -1,0 +1,40 @@
+{
+  "policies": [
+    {
+      "id": "thesis-F27-v4-hedge-acc-rls-s100/evader:s25",
+      "kind": "rl",
+      "checkpoint_path": "/home/user/Projects/RLInterceptorDrone/scripts/selfplay/outputs/thesis-F27-v4-hedge-acc-rls-s100/checkpoints/evader_stage25.pt",
+      "metadata": {
+        "campaign": "thesis-F27-v4-hedge-acc-rls-s100",
+        "stage": 25,
+        "db_id": "evader:s16"
+      }
+    },
+    {
+      "id": "thesis-F33-v7-plain-s100/evader:s25",
+      "kind": "rl",
+      "checkpoint_path": "/home/user/Projects/RLInterceptorDrone/scripts/selfplay/outputs/thesis-F33-v7-plain-s100/checkpoints/evader_stage25.pt",
+      "metadata": {
+        "campaign": "thesis-F33-v7-plain-s100",
+        "stage": 25,
+        "db_id": "evader:s16"
+      }
+    }
+  ],
+  "probs": {
+    "thesis-F27-v4-hedge-acc-rls-s100/evader:s25": 0.5,
+    "thesis-F33-v7-plain-s100/evader:s25": 0.5
+  },
+  "switch": {
+    "first_id": "thesis-F27-v4-hedge-acc-rls-s100/evader:s25",
+    "second_id": "thesis-F33-v7-plain-s100/evader:s25",
+    "times_s": [
+      0.5,
+      1.0,
+      1.5,
+      2.0
+    ],
+    "group_id": "switch:f27_to_plain:randomized",
+    "seed": 401
+  }
+}
