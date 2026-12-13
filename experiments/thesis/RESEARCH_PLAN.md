@@ -865,6 +865,24 @@ PSRO is necessary to separate the diversity contribution from switching the meta
   - *Cost.* Per seed: 2 switch + 2 fixed + 2 exploiters (+ 2 evaluations) + 8 cross + 6 final + 1 APF; 63 evaluations and 6 exploiters, about 3 h on three Isaac slots. Nothing else is running.
   - *Outcome (2026-12-10 16:48 KST).* Done, 69 jobs. **Prediction held:** common-bank J 0.679 vs 0.595 (+0.056 / +0.137 / +0.057). Descriptive: post-switch J +0.164, failure-penalized time −2.56 s, final set +0.109 (all seeds); exploitability mixed (+0.045 thesis rule, +0.001 Roncero rule); against F36 evaders −0.033 (mixed). [Results](RESULTS.md#f37-uniform).
 
+- **Amendment 5 (2026-12-13, user; before evaluation): uniform-arm cross-variant and cross-seed banks.**
+  - **Arms and checkpoints:** existing stage-24 pursuers for V2_uniform (D4), V1_uniform (D5), and B2_uniform (D5), seeds 0/100/200; no retraining.
+  - **Cross variant bank:** for each pursuer arm, F25 stage-23 evaders from all three seeds plus every stage-23 evader from the other two uniform-trained arms, all three seeds. Exclude every evader from the pursuer's own variant. This is 9 evaders per pursuer (3 source campaigns x 3 seeds), equally weighted by source campaign; the bank differs by pursuer arm.
+  - **Cross seed bank:** for a pursuer in arm A at seed s, use the stage-23 evaders from arm A at the other two seeds (2 opponents); this bank is specific to both arm and pursuer seed.
+  - **Evaluation protocol:** same F37 thesis-rule pool setup (4096 envs, 1500-step cutoff, seed + 1000, at least 2048 episodes per matchup, existing pursuer overrides). Batch up to four opponents. Reuse completed F37 V7 evaluations against F25 stage-23 evaders when the checkpoint, opponent, and evaluation settings match.
+  - **Allocation:** 9 pursuers x 9 cross-variant opponents = 81 matchups; 9 pursuers x 2 cross-seed opponents = 18 additional matchups; 99 unique total. The 27 F25 matchups are reusable, leaving 72 new matchups.
+  - **Predictions:** none; descriptive evaluation. Report J and outcome rates per seed and per source family; do not treat cross-variant scores as a shared-opponent paired comparison because the bank is arm-specific.
+  - **Driver/output:** `exps/f37_uniform_banks.py` (`run.py --exp F37uvb`), outputs `F37_final_eval/evals/uvb_*` and `F37_final_eval/uniform_banks/results.json`.
+  - **Outcome (2026-12-13 17:19 KST):** complete; all 36 batch jobs exited successfully. All 99 matchup records met the 2,048-episode minimum; 27 F25 records were reused and 72 were new. [Results](RESULTS.md#f37-uniform-banks).
+
+- **Amendment 6 (2026-12-13, user; before AMSPBH extension evaluation): include the AMSPBH pursuer in the new banks.**
+  - **Cross-variant bank:** for each B1 pursuer, exclude F25 stage-23 evaders (its own variant) and use all stage-23 evaders from V2_uniform, V1_uniform and B2_uniform across all three seeds (9 opponents; equal weight per source campaign).
+  - **Cross-seed bank:** for a B1 pursuer at seed *s*, use the F25 stage-23 evaders from the other two seeds (2 opponents). Reuse matching completed F37 records because the pursuer, opponents, seed and evaluation settings are identical.
+  - **Evaluation protocol:** same F37 thesis-rule pool settings as amendment 5 (4,096 environments, 1,500-step cutoff, seed + 1,000, at least 2,048 episodes per matchup); no retraining.
+  - **Allocation:** 27 new cross-variant matchups in 9 resumable batches; six cross-seed matchups reused from F37. Banks retain the own-variant exclusion rule; report B1 descriptively, not as a matched cross-arm comparison.
+  - **Driver/output:** extend `exps/f37_uniform_banks.py` (`run.py --exp F37uvb`), append B1 results to `F37_final_eval/uniform_banks/results.json`.
+  - **Outcome (2026-12-13 18:03 KST):** complete; all 9 new cross-variant batches finished, and all 33 B1 matchup records passed the 2,048-episode minimum. Cross-variant J = 0.455 [0.363, 0.535]; cross-seed J = 0.615 [0.581, 0.680]. Six cross-seed records were reused from F37. [Results](RESULTS.md#f37-amendment-6).
+
 <a id="f38"></a>
 #### F38_gru_estimator (registered 2026-12-03 13:45 KST, user request; offline, no Isaac)
 

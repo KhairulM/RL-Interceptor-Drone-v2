@@ -244,3 +244,77 @@ def test_d5_uniform_v1_b2_arms_match_v1_b2_evaluation(mods):
         assert len(cross) == 15 and not any("D5" in c for c in cross)
     assert d5.ARMS["V1_uniform"][1]() == f37.f34.estimator_overrides(True)
     assert d5.ARMS["B2_uniform"][1]() is None
+
+
+def test_f37_uniform_bank_job_design(mods):
+    _, f37 = mods
+    import f37_uniform_banks as banks
+
+    jobs = banks.jobs()
+    assert len(jobs) == 45
+    assert Counter(j[0] for j in jobs) == {"pool": 45}
+    for cond in banks.ARMS:
+        campaigns, p_ov, *_ = f37.arm(cond)
+        for seed, campaign in zip(f37.SEEDS, campaigns):
+            cross_variant, cross_seed = banks.banks(cond, seed)
+            assert len(cross_variant) == 9
+            assert len(cross_seed) == 2
+            if cond == "B1":
+                assert not any("F25" in opponent["id"] for opponent in cross_variant)
+                expected_variant_campaigns = {
+                    other_campaign
+                    for other in banks.UNIFORM_ARMS
+                    for other_campaign in f37.arm(other)[0]
+                }
+                assert {op["id"].split("/")[0] for op in cross_variant} == expected_variant_campaigns
+                assert {op["id"].split("/")[0] for op in cross_seed} == set(f37.F25) - {campaign}
+                expected_jobs = 3
+            else:
+                assert all("F25" in opponent["id"] for opponent in cross_variant[:3])
+                expected_variant_campaigns = {
+                    other_campaign
+                    for other in banks.UNIFORM_ARMS if other != cond
+                    for other_campaign in f37.arm(other)[0]
+                }
+                assert {op["id"].split("/")[0] for op in cross_variant[3:]} == expected_variant_campaigns
+                assert {op["id"].split("/")[0] for op in cross_seed} == set(campaigns) - {campaign}
+                expected_jobs = 4
+            assert all(campaign not in opponent["id"] for opponent in cross_variant)
+            target_jobs = [j for j in jobs if f"uvb_{cond}_s{seed}_" in j[1]]
+            assert len(target_jobs) == expected_jobs
+            assert all(j[3][1] == f37._pursuer_ckpt(campaign) and j[3][3] == p_ov for j in target_jobs)
+
+
+def test_f37_uniform_bank_aggregation_keeps_campaigns_separate(mods, monkeypatch, tmp_path):
+    _, f37 = mods
+    import f37_uniform_banks as banks
+
+    monkeypatch.setattr(f37, "SEEDS", (0, 100, 200))
+    monkeypatch.setattr(banks, "ARMS", ("arm",))
+    monkeypatch.setattr(banks, "RESULTS_DIR", str(tmp_path))
+    monkeypatch.setattr(banks, "RESULTS_PATH", str(tmp_path / "results.json"))
+
+    def matchup(j):
+        return {"neutralization_rate": j, "capture_rate": j, "outcomes": {"timeout": 1 - j}, "episodes": 2048}
+
+    for seed in f37.SEEDS:
+        variant = [f"F25_s{i}/evader:s23" for i in range(3)]
+        variant += [f"other{i}/evader:s23" for i in range(6)]
+        cross_seed = [f"arm_s{i}/evader:s23" for i in range(2)]
+        monkeypatch.setattr(banks, "banks", lambda cond, s, v=variant, cs=cross_seed: (
+            [{"id": opponent} for opponent in v], [{"id": opponent} for opponent in cs]
+        ))
+        monkeypatch.setattr(banks, "_legacy_f25_records", lambda cond, s, opponents: {
+            opponent["id"]: (matchup(1.0), "reused.json")
+            for opponent in opponents if opponent["id"].startswith("F25_")
+        })
+        monkeypatch.setattr(banks, "_new_records", lambda cond, s, group, opponents: {
+            opponent["id"]: (matchup(0.0), "new.json")
+            for opponent in (opponents[3:] if group == "cross_variant" else opponents)
+        })
+
+    results = banks.analyse()
+    aggregate = results["conditions"]["arm"]["per_seed"]["0"]["cross_variant"]
+    assert aggregate["J"] == pytest.approx(1 / 3)
+    assert len(aggregate["source_means"]) == 9
+    assert set(aggregate["source_means"]) == {f"F25_s{i}" for i in range(3)} | {f"other{i}" for i in range(6)}

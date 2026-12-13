@@ -6,20 +6,22 @@ Measured results only. Each section is filled when the experiment finishes, with
 - J = neutralisation rate (capture, evader crash or evader out of bounds), mean over seeds; [ ] = 95 % bootstrap CI over seeds (with 2 seeds, the range of the two values); "supported" = paired CI excludes 0 (coarse with 3-5 seeds). M0 = plain pursuer (observes evader position + velocity, no acceleration).
 - Training radius and primary results: 0.10 m. **0.15 m values are eval-only exact re-scores** of the same episodes ([R15_rescore/](R15_rescore/), `rescore.py`). Every policy and exploiter was trained for 0.10 m, so **J at 0.15 m is an upper bound and exploitability a lower bound for a 0.15 m game**. Sections below write "(0.15 m convention)" for this. Exception: F7 trained its pursuers and exploiters at 0.15 m.
 
-## Summary (updated 2026-12-12 KST; details in the sections below)
+## Summary (updated 2026-12-13 KST; details in the sections below)
 
 One finding per bullet, 0.10 m unless marked; numbers are copied from the linked sections.
 
 - **F35/F36/F37 (final block under V7: plain B2, MLP estimator fixed V1 / with RLS V2, GRU fixed V3, AMSPBH B1; 3 seeds; [section](#f37)):**
-  - **The learned estimator helps; RLS adds nothing consistent.** V2 - B2 post-switch J is +0.177 (capture +0.231) and common-bank J +0.105, both positive on all three seeds; V1 - B2 gives about the same switch gain (+0.166), so V2 - V1 is mixed on every measure except V7-rule exploitability (-0.088). V2 live - frozen is within ±0.013 on every measure.
+  - **The learned estimator helps; RLS adds nothing consistent.** V2 - B2 post-switch J is +0.177 (capture +0.231) and legacy F37 common-bank J +0.105, both positive on all three seeds; V1 - B2 gives about the same switch gain (+0.166), so V2 - V1 is mixed on every measure except V7-rule exploitability (-0.088). V2 live - frozen is within ±0.013 on every measure.
   - **A more accurate estimate at test time raises J by 0.03-0.07** (uncapped-MLP swap, positive on all seeds for V2), but every pursuer stays highly exploitable (0.68-0.83), mostly through evader survival to the time limit.
   - **The post-switch J reflects play against the second evader, not adaptation:** it is within -0.023 to +0.051 of the fixed control against that evader.
-  - **Estimator campaigns breed harder evaders**, which reverses the in-campaign ranking and biases F37's cross-bank J. The GRU arm's late collapse is a weaker pursuer (common bank -0.109 vs V1, all seeds).
+  - **Estimator campaigns breed harder evaders**, which reverses the in-campaign ranking and biases F37's legacy cross-bank J. The GRU arm's late collapse is a weaker pursuer (legacy common bank -0.109 vs V1, all seeds).
   - **RLS switched on only at test time does nothing either:** V1_live - V1 (F35 pursuers with live RLS) is within ±0.019 on every measure.
-  - **Stage-23-only pools and switch time (post-hoc, [section](#final-s23)) keep every ranking.** Common-bank J (the same 10 evaders for every pursuer of a seed): Estimator w/ RLS 0.595, w/o RLS 0.546, Plain 0.450, AMSPBH 0.401; both estimator arms beat Plain on all seeds. Failure-penalized time after a switch: 6.88 / 7.31 / 9.45 / 8.26 s. Against AMSPBH's own evaders every thesis-rule pursuer beats the AMSPBH pursuer (J +0.146 to +0.222, all seeds).
+  - **Stage-23-only pools and switch time (post-hoc, [section](#final-s23)) keep every ranking.** Legacy F37 common-bank J (the same 10 evaders for every pursuer of a seed): Estimator w/ RLS 0.595, w/o RLS 0.546, Plain 0.450, AMSPBH 0.401; both estimator arms beat Plain on all seeds. Failure-penalized time after a switch: 6.88 / 7.31 / 9.45 / 8.26 s. Against AMSPBH's own evaders every thesis-rule pursuer beats the AMSPBH pursuer (J +0.146 to +0.222, all seeds).
   - **A scripted APF evader (Sanchez Roncero et al.) does not separate the pursuers** ([F37 amendment 3](#f37-apf)): J 0.955-0.976 for all four main variants, AMSPBH highest; capture 0.729 (Plain) to 0.795 (AMSPBH), Estimator w/ RLS 0.794.
-  - **Uniform opponent sampling beats Hedge γ 0.7 on closed-loop J but not on exploitability** ([F37 amendment 4](#f37-uniform); D4 γ = 1.0 vs F36, both estimator with live RLS). Common-bank J is 0.679 vs 0.595 (+0.056 / +0.137 / +0.057), so the registered prediction held. Post-switch J is +0.164 and failure-penalized time −2.56 s, both on all seeds. Exploitability is mixed (+0.045 thesis rule, +0.001 Roncero rule), and against F36's evaders there is no gain (−0.033, mixed): the uniform pursuers exit the arena more.
-  - **D5's uniform-sampling benefit depends on the pursuer arm** ([D5](#d5-uniform-v1-b2)): V1 (fixed estimator) common-bank J rises by +0.039 (95% paired bootstrap CI [+0.018, +0.057], positive on all three seeds), holding its prediction; Plain rises only +0.012 (CI [−0.071, +0.125], mixed signs), failing its prediction. Thus the D4 result does not generalize to every pursuer setup.
+  - **Uniform opponent sampling beats Hedge γ 0.7 on closed-loop J but not on exploitability** ([F37 amendment 4](#f37-uniform); D4 γ = 1.0 vs F36, both estimator with live RLS). Legacy F37 common-bank J is 0.679 vs 0.595 (+0.056 / +0.137 / +0.057), so the registered prediction held. Post-switch J is +0.164 and failure-penalized time −2.56 s, both on all seeds. Exploitability is mixed (+0.045 thesis rule, +0.001 Roncero rule), and against F36's evaders there is no gain (−0.033, mixed): the uniform pursuers exit the arena more.
+  - **D5's uniform-sampling benefit depends on the pursuer arm** ([D5](#d5-uniform-v1-b2)): V1 (fixed estimator) legacy F37 common-bank J rises by +0.039 (95% paired bootstrap CI [+0.018, +0.057], positive on all three seeds), holding its prediction; Plain rises only +0.012 (CI [−0.071, +0.125], mixed signs), failing its prediction. Thus the D4 result does not generalize to every pursuer setup.
+  - **F37 amendment 5 evaluates the newly defined uniform-arm banks** ([section](#f37-uniform-banks)): cross-variant J is 0.848 / 0.735 / 0.461 for RLS / fixed estimator / Plain; cross-seed J is 0.757 / 0.549 / 0.634. The banks differ by arm, so these are descriptive per-arm scores, not matched cross-arm contrasts. All 99 matchups passed the 2,048-episode minimum; 27 F25 matchups were reused and 72 were newly evaluated.
+  - **F37 amendment 6 adds AMSPBH to both new banks** ([section](#f37-amendment-6)): B1 cross-variant J is 0.455 [0.363, 0.535] and cross-seed J is 0.615 [0.581, 0.680]. All 33 B1 matchups passed the 2,048-episode minimum; 27 were newly evaluated and 6 cross-seed records were reused from F37. These are descriptive B1 scores on its arm-specific banks.
   - **The F39 rerun reproduced the first run bit for bit** (all 78 checkpoints, the V3 exploiters and all 198 shared evaluation files are identical), so the campaigns are deterministic given the seed on this machine and F37's numbers are final. Re-running a seed is not a new sample.
 
 - **F36 post-hoc win matrix and cross-play (3 seeds; [analysis](#f36-matrix-posthoc)):** across all RL pursuers, capture falls from 80.0% against E1 to 5.0% against E25, while pursuer OOB rises from 2.4% to 43.3% and timeout reaches 40.5%. Pursuer speed plateaus around 1.7 m/s from E11 onward as evader speed and flee alignment increase; this is consistent with harder evaders interacting with learned pursuer behavior, not evidence that evaders intentionally induce OOB. In F37's cross-play, F36 evaders are harder than F33 evaders for both F25 pursuers (J 0.255 vs 0.542) and F33 pursuers (0.266 vs 0.545).
@@ -2692,6 +2694,8 @@ Test set (position error in m at 1 / 5 / 10 steps ahead; velocity-change error o
 
 All evaluations run in the V7 environment. 543 evaluation jobs (486 + 57 for V1_live) and 30 exploiters (one V7-rule and one Roncero-rule exploiter per B1 / B2 / V1 / V3 / V2 pursuer, 100M frames each; V2_frozen, V1_live and the _full swaps face their owner's exploiters). Sources: `F37_final_eval/{summary.md,results.json}` (registered analysis); `F37_final_eval/posthoc.{py,md,json}` (post-hoc and descriptive, not registered: in-campaign curves, in-training estimator error, outcome shares, switch by direction, bank by evader source, common-bank contrasts).
 
+**Legacy-pool note.** The cross-bank and common-bank values in this original F37 analysis predate amendment 5 and use the legacy pools defined in the stage-23 re-analysis below. They are not results for the new cross-variant or cross-seed banks.
+
 Registered measures, mean over seeds:
 
 | condition | post-switch J | post-switch capture | exploitability (V7 exploiter) | exploitability (Roncero exploiter) | cross-bank J | final-set J |
@@ -2706,7 +2710,7 @@ Registered measures, mean over seeds:
 | V2_full | 0.719 | 0.575 | 0.677 | 0.690 | 0.624 | 0.678 |
 | V1_live | 0.640 | 0.515 | 0.777 | 0.708 | 0.540 | 0.635 |
 
-Paired contrasts, mean [seed 0 / 100 / 200]; the first four are primary. "Common bank" (post-hoc) is the cross-bank J difference over the evader families of neither compared arm (see the bank bullet below).
+Paired contrasts, mean [seed 0 / 100 / 200]; the first four are primary. "Legacy common bank" (post-hoc) is the cross-bank J difference over the evader families of neither compared arm (see the bank bullet below).
 
 | contrast | post-switch J | post-switch capture | exploitability V7 | exploitability Roncero | cross-bank J | common-bank J | final-set J |
 |---|---|---|---|---|---|---|---|
@@ -2770,9 +2774,9 @@ Paired contrasts, mean [seed 0 / 100 / 200]; the first four are primary. "Common
 **Why.** User request (2026-12-09): FINAL_RESULTS reports the generalisation tests against stage-23 evaders only (F37 registered stages 23 + 25), and the switch test's failure-penalized time (F15's metric, never computed for F37). Re-analysis of F37's existing evaluation files; no new runs. Script: `scripts/experiments/thesis/final_results_figs.py`; output `final_results/final_results.json` (per seed) and the FINAL_RESULTS figures.
 
 **Definitions.**
-- *Cross bank:* stage-23 evaders of F25 / F33 / F35 / F39 / F36, the pursuer's own campaign excluded (14 evaders), equal weight per campaign.
+- *Legacy cross bank:* stage-23 evaders of F25 / F33 / F35 / F39 / F36, the pursuer's own campaign excluded (14 evaders), equal weight per campaign.
 - *Final set:* stage-23 evaders of F23 / F24 / F27 / F25, own campaign excluded (12; 11 for AMSPBH), equal weight per campaign. F23 / F24 / F27 were trained under pre-V7 rules (V3 / V3b / V4), F25 under Roncero's.
-- *Common bank (new definition):* for a pursuer of seed s, the stage-23 evaders of all five cross-bank families from the other two seeds: the same 10 evaders for every pursuer of that seed; equal weight per family. It replaces the pairwise "families of neither arm" common bank of `posthoc.md` §6 for FINAL_RESULTS, because it gives one value per pursuer.
+- *Legacy common bank (FINAL_RESULTS pre-amendment-5 definition):* for a pursuer of seed s, the stage-23 evaders of all five legacy cross-bank families from the other two seeds: the same 10 evaders for every pursuer of that seed; equal weight per family. It replaced the pairwise "families of neither arm" common bank of `posthoc.md` §6 for the earlier FINAL_RESULTS report.
 - *AMSPBH evaders:* the two F25 stage-23 evaders of the other seeds (never the AMSPBH pursuer's own campaign), from the cross-bank files.
 - *Estimator w/ RLS evaders:* the two F36 stage-23 evaders of the other seeds, from the cross-bank files. This is the same F36 opponent set for every pursuer of a seed, unlike the cross-bank family split, which also includes the same-seed F36 evader for non-F36 pursuers.
 - *Failure-penalized time:* among episodes alive at the switch, the time from the switch to neutralisation (capture, evader crash or evader exit, as J); every other episode counts the remaining horizon (15 s minus the switch time). Mean over switch times, then directions, then seeds. The switch test itself is unchanged (stage-25 final evaders); post-switch J reproduces F37's registered values exactly (asserted).
@@ -2955,7 +2959,7 @@ Paired contrasts (* = same sign on all three seeds):
 
 ### F37 amendment 4: uniform opponent sampling on the full protocol (2026-12-10 13:48-16:48 KST; 3 seeds; one registered prediction)
 
-V2_uniform = the stage-24 pursuers of the D4 γ = 1.0 campaigns `thesis-D4-hedge-g10-s{0,100,200}`: F36's setup (estimator, live RLS) with uniform opponent sampling on both roles instead of Hedge γ = 0.7. It was evaluated exactly as V2 (RLS live): its own thesis-rule and Roncero-rule exploiters (100M frames), the switch test with V2's partners, fixed controls, cross bank, final set and APF evader; 69 jobs, 3,818-61,660 episodes per matchup ([plan F37 amendment 4](RESEARCH_PLAN.md#f37)). Generalisation pools use stage-23 evaders as in the [stage-23 re-analysis](#final-s23). The final set and common bank are the same evaders for V2 and V2_uniform. The cross bank is not: V2_uniform's also holds its own seed's F36 campaign, which V2 skips as its own (15 vs 14 campaigns). Source: `F37_final_eval/{evals,exploiters}/V2_uniform_*`, aggregated in `final_results/final_results.json`; driver `exps/f37_uniform_eval.py`. No other condition's number changed.
+V2_uniform = the stage-24 pursuers of the D4 γ = 1.0 campaigns `thesis-D4-hedge-g10-s{0,100,200}`: F36's setup (estimator, live RLS) with uniform opponent sampling on both roles instead of Hedge γ = 0.7. It was evaluated exactly as V2 (RLS live): its own thesis-rule and Roncero-rule exploiters (100M frames), the switch test with V2's partners, fixed controls, the **legacy F37 cross bank**, final set, **legacy F37 common bank** and APF evader; 69 jobs, 3,818-61,660 episodes per matchup ([plan F37 amendment 4](RESEARCH_PLAN.md#f37)). Generalisation pools use stage-23 evaders as in the [stage-23 re-analysis](#final-s23). The final set and legacy common bank are the same evaders for V2 and V2_uniform. The legacy cross bank is not: V2_uniform's also holds its own seed's F36 campaign, which V2 skips as its own (15 vs 14 campaigns). Source: `F37_final_eval/{evals,exploiters}/V2_uniform_*`, aggregated in `final_results/final_results.json`; driver `exps/f37_uniform_eval.py`. No other condition's number changed.
 
 | measure | V2 (Hedge γ 0.7) | V2_uniform (γ 1.0) | V2_uniform − V2 | per seed s0 / s100 / s200 |
 |---|---|---|---|---|
@@ -2965,8 +2969,8 @@ V2_uniform = the stage-24 pursuers of the D4 γ = 1.0 campaigns `thesis-D4-hedge
 | exploitability, thesis-rule exploiter ↓ | 0.692 | 0.737 | +0.045 | −0.157 / +0.015 / +0.277 |
 | exploitability, Roncero-rule exploiter ↓ | 0.715 | 0.716 | +0.001 | −0.240 / +0.117 / +0.127 |
 | final set J ↑ | 0.662 | 0.771 | +0.109* | +0.152 / +0.147 / +0.026 |
-| cross bank J ↑ | 0.594 | 0.673 | +0.079* | +0.035 / +0.146 / +0.057 |
-| **common bank J ↑ (registered)** | 0.595 | 0.679 | **+0.083*** | +0.056 / +0.137 / +0.057 |
+| legacy cross bank J ↑ | 0.594 | 0.673 | +0.079* | +0.035 / +0.146 / +0.057 |
+| **legacy common bank J ↑ (registered)** | 0.595 | 0.679 | **+0.083*** | +0.056 / +0.137 / +0.057 |
 | J vs AMSPBH evaders ↑ | 0.795 | 0.797 | +0.002 | +0.084 / −0.021 / −0.058 |
 | J vs Estimator w/ RLS evaders ↑ | 0.452 | 0.419 | −0.033 | −0.205 / +0.060 / +0.046 |
 | J vs APF evader ↑ | 0.955 | 0.957 | +0.002 | +0.020 / −0.004 / −0.008 |
@@ -2977,22 +2981,22 @@ Outcome shares (mean of 3 seeds; flags can co-occur):
 
 | pool | pursuer | capture | evader exit | pursuer exit | pursuer crash | timeout |
 |---|---|---|---|---|---|---|
-| common bank | V2 | 0.482 | 0.099 | 0.226 | 0.050 | 0.134 |
-| common bank | V2_uniform | 0.598 | 0.064 | 0.257 | 0.029 | 0.039 |
+| legacy common bank | V2 | 0.482 | 0.099 | 0.226 | 0.050 | 0.134 |
+| legacy common bank | V2_uniform | 0.598 | 0.064 | 0.257 | 0.029 | 0.039 |
 | thesis-rule exploiter | V2 | 0.122 | 0.185 | 0.221 | 0.002 | 0.471 |
 | thesis-rule exploiter | V2_uniform | 0.135 | 0.125 | 0.544 | 0.002 | 0.195 |
 
-**Prediction (registered before any V2_uniform F37 data): V2_uniform − V2 > 0 on common-bank J on all three seeds. Held** (+0.056 / +0.137 / +0.057, mean +0.083).
+**Prediction (registered before any V2_uniform F37 data): V2_uniform − V2 > 0 on legacy common-bank J on all three seeds. Held** (+0.056 / +0.137 / +0.057, mean +0.083).
 
 **Reading.**
-- Uniform sampling gives a better pursuer on every J measure against learned evaders except the hardest family. Post-switch J, failure-penalized time, final set, cross bank and common bank all improve on all three seeds. The post-switch gain (+0.164) is about the size of the estimator's gain over Plain (V2 − B2 +0.177, [stage-23 re-analysis](#final-s23)); the common-bank gain (+0.083) is about half of it (+0.145).
-- The gain comes from more captures and fewer timeouts: on the common bank capture rises 0.482 → 0.598 and timeouts fall 0.134 → 0.039, while pursuer exits rise slightly (0.226 → 0.257).
+- Uniform sampling gives a better pursuer on every J measure against learned evaders except the hardest family. Post-switch J, failure-penalized time, final set, legacy cross bank and legacy common bank all improve on all three seeds. The post-switch gain (+0.164) is about the size of the estimator's gain over Plain (V2 − B2 +0.177, [stage-23 re-analysis](#final-s23)); the legacy common-bank gain (+0.083) is about half of it (+0.145).
+- The gain comes from more captures and fewer timeouts: on the legacy common bank capture rises 0.482 → 0.598 and timeouts fall 0.134 → 0.039, while pursuer exits rise slightly (0.226 → 0.257).
 - It is not less exploitable. Exploitability changes sign across seeds under both exploiter rules: seed 0 is much harder to exploit (−0.157 / −0.240) and seed 200 much easier (+0.277 / +0.127). The thesis-rule exploiters beat the uniform pursuers mainly by drawing them out of the arena (pursuer exit 0.544 vs 0.221; seed 200 0.836), whereas V2's exploiters mainly survive to the time limit (timeout 0.471).
-- Against the Estimator w/ RLS (F36) evaders, the hardest family, there is no gain (−0.033, mixed; seed 0 −0.205). Pursuer exit + crash against them is 0.516 vs 0.257, higher on all seeds. By cross-bank family the change is F25 +0.027, F33 +0.155, F35 +0.090, F39 +0.235 and F36 −0.064 (F36 includes V2_uniform's own-seed campaign).
+- Against the Estimator w/ RLS (F36) evaders, the hardest family, there is no gain (−0.033, mixed; seed 0 −0.205). Pursuer exit + crash against them is 0.516 vs 0.257, higher on all seeds. By legacy cross-bank family the change is F25 +0.027, F33 +0.155, F35 +0.090, F39 +0.235 and F36 −0.064 (F36 includes V2_uniform's own-seed campaign).
 - AMSPBH evaders and the APF evader do not separate the two (|Δ| ≤ 0.002 in the mean, mixed signs).
 - This confirms D4's screen on F37's tests: γ = 1.0 beats γ = 0.7 on closed-loop J. The cost is a more aggressive pursuer that exits more against evaders trained to exploit it.
 
-**Head-to-head with F36 (post-hoc, 2026-12-11, no predictions).** Stage-24 pursuers against the other campaign's stage-23 evaders, all 3 x 3 seed pairs (RLS live for both pursuers; F37 pool-job setup, 5,303-17,674 episodes per matchup). Uniform pursuer vs F36 evaders is taken from V2_uniform's cross bank; F36 pursuer vs uniform evaders was run for this (`exps/f37_cross_uniform.py`, `run.py --exp F37xu`, outputs `F37_final_eval/evals/V2_s{seed}_xuniform.json`). The reference row is V2's cross bank (other-seed F36 evaders only, 6 pairs).
+**Head-to-head with F36 (post-hoc, 2026-12-11, no predictions).** Stage-24 pursuers against the other campaign's stage-23 evaders, all 3 x 3 seed pairs (RLS live for both pursuers; F37 pool-job setup, 5,303-17,674 episodes per matchup). Uniform pursuer vs F36 evaders is taken from V2_uniform's legacy cross bank; F36 pursuer vs uniform evaders was run for this (`exps/f37_cross_uniform.py`, `run.py --exp F37xu`, outputs `F37_final_eval/evals/V2_s{seed}_xuniform.json`). The reference row is V2's legacy cross bank (other-seed F36 evaders only, 6 pairs).
 
 | pursuer | evaders (stage 23) | J [pursuer s0 / s100 / s200] | capture | pursuer exit | pursuer crash | timeout | evader exit |
 |---|---|---|---|---|---|---|---|
@@ -3008,7 +3012,7 @@ Outcome shares (mean of 3 seeds; flags can co-occur):
 
 ## D5 uniform sampling for V1 and Plain (training 2026-12-11 to 12-12; evaluation complete 2026-12-12 15:17 KST; 3 seeds)
 
-Estimator w/o RLS (V1, F35 setup) and Plain (B2, F33 setup), each trained with `hedge_gamma = 1.0` on both roles (uniform sampling) for 26 stages x 50M frames and seeds 0 / 100 / 200. Each final pursuer received the full F37 protocol: switch and fixed controls, thesis- and Roncero-rule exploiters, cross/final pools, and APF evader (69 jobs per arm). The reported stage-23 cross/common pools use the same ten opponents per seed as the corresponding Hedge baseline. Values are means of three seeds; contrasts are paired by seed. The CIs below are 95% bootstrap intervals over three seed-level differences and are necessarily coarse. Source: [`D5_uniform_v1_b2/results.json`](D5_uniform_v1_b2/results.json) and `F37_final_eval/{evals,exploiters}/{V1,B2}_uniform_*`.
+Estimator w/o RLS (V1, F35 setup) and Plain (B2, F33 setup), each trained with `hedge_gamma = 1.0` on both roles (uniform sampling) for 26 stages x 50M frames and seeds 0 / 100 / 200. Each final pursuer received the full F37 protocol: switch and fixed controls, thesis- and Roncero-rule exploiters, legacy cross/final pools, and APF evader (69 jobs per arm). The reported legacy F37 stage-23 cross/common pools use the same ten opponents per seed as the corresponding Hedge baseline. Values are means of three seeds; contrasts are paired by seed. The CIs below are 95% bootstrap intervals over three seed-level differences and are necessarily coarse. Source: [`D5_uniform_v1_b2/results.json`](D5_uniform_v1_b2/results.json) and `F37_final_eval/{evals,exploiters}/{V1,B2}_uniform_*`.
 
 The registered predictions were that both uniform arms would improve common-bank J on all three seeds. **V1's prediction held; B2's did not.**
 
@@ -3020,8 +3024,8 @@ The registered predictions were that both uniform arms would improve common-bank
 | Thesis-rule exploitability ↓ | 0.780 | 0.725 | −0.055; −0.123 / +0.160 / −0.202 |
 | Roncero-rule exploitability ↓ | 0.727 | 0.716 | −0.011; −0.104 / +0.459 / −0.388 |
 | Final-set J ↑ | 0.649 | 0.699 | +0.049; −0.016 / +0.075 / +0.089 |
-| Cross-bank J ↑ | 0.552 | 0.577 | +0.024; +0.019 / +0.033 / +0.021* |
-| **Common-bank J ↑ (registered)** | 0.546 | 0.584 | **+0.039 [0.018, 0.057]**; +0.040 / +0.057 / +0.018* |
+| Legacy cross-bank J ↑ | 0.552 | 0.577 | +0.024; +0.019 / +0.033 / +0.021* |
+| **Legacy common-bank J ↑ (registered)** | 0.546 | 0.584 | **+0.039 [0.018, 0.057]**; +0.040 / +0.057 / +0.018* |
 | J vs AMSPBH evaders ↑ | 0.836 | 0.875 | +0.039; +0.093 / −0.057 / +0.081 |
 | J vs Estimator w/ RLS evaders ↑ | 0.252 | 0.297 | +0.044; +0.110 / −0.129 / +0.152 |
 | APF-evader J ↑ | 0.957 | 0.945 | −0.012; −0.036 / +0.001 / −0.001 |
@@ -3035,8 +3039,8 @@ The registered predictions were that both uniform arms would improve common-bank
 | Thesis-rule exploitability ↓ | 0.794 | 0.821 | +0.026; +0.231 / −0.083 / −0.069 |
 | Roncero-rule exploitability ↓ | 0.733 | 0.880 | +0.147; +0.174 / −0.022 / +0.288 |
 | Final-set J ↑ | 0.607 | 0.570 | −0.037; −0.071 / +0.003 / −0.044 |
-| Cross-bank J ↑ | 0.441 | 0.464 | +0.023; −0.036 / +0.088 / +0.016 |
-| **Common-bank J ↑ (registered)** | 0.450 | 0.462 | **+0.012 [−0.071, +0.125]**; −0.071 / +0.125 / −0.017 |
+| Legacy cross-bank J ↑ | 0.441 | 0.464 | +0.023; −0.036 / +0.088 / +0.016 |
+| **Legacy common-bank J ↑ (registered)** | 0.450 | 0.462 | **+0.012 [−0.071, +0.125]**; −0.071 / +0.125 / −0.017 |
 | J vs AMSPBH evaders ↑ | 0.760 | 0.690 | −0.070; −0.291 / +0.121 / −0.041 |
 | J vs Estimator w/ RLS evaders ↑ | 0.253 | 0.369 | +0.116; −0.016 / +0.225 / +0.139 |
 | APF-evader J ↑ | 0.962 | 0.970 | +0.008; +0.002 / +0.001 / +0.020* |
@@ -3044,14 +3048,66 @@ The registered predictions were that both uniform arms would improve common-bank
 
 *The difference has the same sign on all three seeds. Exploitability is `1 − J` against the fresh exploiter, so lower is better; all other contrasts are uniform minus Hedge on the named measure.*
 
-Common-bank outcome shares (capture / evader crash / evader exit / pursuer crash / pursuer exit / timeout; flags can co-occur):
+Legacy common-bank outcome shares (capture / evader crash / evader exit / pursuer crash / pursuer exit / timeout; flags can co-occur):
 
 | pursuer | Hedge | uniform |
 |---|---|---|
 | V1 | 0.440 / 0.015 / 0.092 / 0.033 / 0.240 / 0.186 | 0.482 / 0.023 / 0.080 / 0.042 / 0.282 / 0.098 |
 | B2 | 0.297 / 0.020 / 0.134 / 0.022 / 0.297 / 0.234 | 0.340 / 0.015 / 0.108 / 0.029 / 0.389 / 0.124 |
 
-**Interpretation.** Uniform sampling gave the fixed-estimator pursuer a modest but seed-consistent gain on the registered common bank and cross bank, plus better post-switch J and shorter failure-penalized time. Its exploitability changes are mixed, and the gain includes more pursuer exits as well as fewer timeouts. For Plain, common-bank J is mixed across seeds; several other changes are also mixed, and exploitability is higher on average. Together with D4/F37's V2 result, uniform sampling is promising for some pursuer setups but is not a uniform improvement across arms. `*` marks a same-sign contrast on all seeds; this is descriptive three-seed evidence, not a population-level guarantee.
+**Interpretation.** Uniform sampling gave the fixed-estimator pursuer a modest but seed-consistent gain on the registered legacy common bank and legacy cross bank, plus better post-switch J and shorter failure-penalized time. Its exploitability changes are mixed, and the gain includes more pursuer exits as well as fewer timeouts. For Plain, legacy common-bank J is mixed across seeds; several other changes are also mixed, and exploitability is higher on average. Together with D4/F37's V2 result, uniform sampling is promising for some pursuer setups but is not a uniform improvement across arms. `*` marks a same-sign contrast on all seeds; this is descriptive three-seed evidence, not a population-level guarantee.
+
+<a id="f37-uniform-banks"></a>
+
+### F37 amendment 5: uniform-arm cross-variant and cross-seed banks (2026-12-13; 3 seeds; no cross-arm prediction)
+
+Each uniform-trained stage-24 pursuer was evaluated on its arm-specific cross-variant and cross-seed banks as defined in [FINAL_RESULTS A.5](FINAL_RESULTS.md#a5-tests). There were 99 unique matchups: 81 cross-variant and 18 cross-seed. The 27 F25 cross-variant matchups were reused from validated F37 outputs; the other 72 matchups were newly evaluated in 36 resumable batch jobs. All 99 matchup records meet the 2,048-episode minimum; episode counts range from 3,539 to 75,064. The new evaluation uses the existing F37 settings (V7 rules, 4,096 environments, 1,500-step cutoff and pursuer seed + 1,000).
+
+J is first averaged equally over each seed-specific source campaign, then over the three pursuer seeds. Cross-variant has nine source campaigns per pursuer; cross-seed has two. The bootstrap intervals below are over the three pursuer-seed means and are coarse at this sample size. Opponent banks differ by pursuer arm, so do not interpret between-arm differences as matched or causal contrasts. Source: `F37_final_eval/uniform_banks/results.json`; batch records: `F37_final_eval/evals/uvb_*`.
+
+| uniform pursuer arm | bank | mean J [95% bootstrap CI] | J by pursuer seed 0 / 100 / 200 | mean capture | opponents per pursuer | episode range per matchup |
+|---|---|---:|---|---:|---:|---:|
+| Estimator w/ RLS (V2_uniform) | cross-variant | 0.848 [0.821, 0.862] | 0.860 / 0.862 / 0.821 | 0.779 | 9 | 4,899-75,064 |
+| Estimator w/ RLS (V2_uniform) | cross-seed | 0.757 [0.597, 0.892] | 0.783 / 0.597 / 0.892 | 0.654 | 2 | 13,305-34,478 |
+| Estimator w/o RLS (V1_uniform) | cross-variant | 0.735 [0.711, 0.781] | 0.712 / 0.781 / 0.711 | 0.623 | 9 | 3,917-56,812 |
+| Estimator w/o RLS (V1_uniform) | cross-seed | 0.549 [0.350, 0.693] | 0.604 / 0.693 / 0.350 | 0.439 | 2 | 7,882-23,268 |
+| Plain (B2_uniform) | cross-variant | 0.461 [0.423, 0.508] | 0.451 / 0.423 / 0.508 | 0.342 | 9 | 3,539-17,979 |
+| Plain (B2_uniform) | cross-seed | 0.634 [0.538, 0.817] | 0.548 / 0.817 / 0.538 | 0.507 | 2 | 8,176-16,841 |
+
+Outcome shares (mean of three pursuer seeds; capture / evader crash / evader exit / pursuer crash / pursuer exit / timeout; flags can co-occur):
+
+| uniform pursuer arm | bank | outcome shares |
+|---|---|---|
+| Estimator w/ RLS (V2_uniform) | cross-variant | 0.779 / 0.016 / 0.054 / 0.028 / 0.119 / 0.008 |
+| Estimator w/ RLS (V2_uniform) | cross-seed | 0.654 / 0.013 / 0.091 / 0.034 / 0.198 / 0.015 |
+| Estimator w/o RLS (V1_uniform) | cross-variant | 0.623 / 0.023 / 0.089 / 0.049 / 0.177 / 0.046 |
+| Estimator w/o RLS (V1_uniform) | cross-seed | 0.439 / 0.035 / 0.075 / 0.072 / 0.231 / 0.156 |
+| Plain (B2_uniform) | cross-variant | 0.342 / 0.013 / 0.107 / 0.027 / 0.339 / 0.176 |
+| Plain (B2_uniform) | cross-seed | 0.507 / 0.024 / 0.104 / 0.037 / 0.204 / 0.129 |
+
+Per-seed, per-source-campaign J and outcome rates are in [`uniform_banks/results.json`](F37_final_eval/uniform_banks/results.json). **Reading.** Results are descriptive for each arm's own opponent bank. Cross-seed J varies notably across pursuer seeds, especially for the two-opponent banks. Since the sources differ across arms, these values do not establish that one pursuer variant is better than another; use the shared final set for matched cross-arm comparisons. The figure reports seed means and min-max whiskers, not confidence intervals.
+
+<a id="f37-amendment-6"></a>
+
+### F37 amendment 6: AMSPBH pursuer on the cross-variant and cross-seed banks (2026-12-13; 3 seeds; no cross-arm prediction)
+
+The F25/AMSPBH stage-24 pursuer was evaluated on the two banks defined in [FINAL_RESULTS A.5](FINAL_RESULTS.md#a5-tests). Its cross-variant bank excludes its own F25 evaders and uses the nine stage-23 evaders from the three uniform-trained arms across all seeds. Its cross-seed bank uses the two F25 stage-23 evaders from the other seeds. This adds 33 unique B1 bank matchups: 27 new cross-variant matchups and 6 cross-seed matchups reused from completed F37 records. All 33 records meet the 2,048-episode minimum; episode counts range from 3,451 to 22,225 for cross-variant and 4,216 to 7,112 for cross-seed. The nine new cross-variant batches completed successfully on 2026-12-13 18:03 KST using the amendment 5 protocol.
+
+J is averaged equally over the seed-specific source campaigns, then over the three pursuer seeds. Cross-variant has nine source campaigns per pursuer; cross-seed has two. Bootstrap intervals use 2,000 resamples over the three pursuer-seed means and are coarse at this sample size. These results are descriptive for B1's arm-specific banks; they are not matched cross-arm comparisons. Source: `F37_final_eval/uniform_banks/results.json`; new batch records: `F37_final_eval/evals/uvb_B1_*`.
+
+| pursuer | bank | mean J [95% bootstrap CI] | J by pursuer seed 0 / 100 / 200 | mean capture | opponents per pursuer | episode range per matchup |
+|---|---|---:|---|---:|---:|---:|
+| AMSPBH (B1) | cross-variant | 0.455 [0.363, 0.535] | 0.363 / 0.535 / 0.466 | 0.271 | 9 | 3,451-22,225 |
+| AMSPBH (B1) | cross-seed | 0.615 [0.581, 0.680] | 0.583 / 0.680 / 0.581 | 0.504 | 2 | 4,216-7,112 |
+
+Outcome shares (mean of three pursuer seeds; capture / evader crash / evader exit / pursuer crash / pursuer exit / timeout; flags can co-occur):
+
+| pursuer | bank | outcome shares |
+|---|---|---|
+| AMSPBH (B1) | cross-variant | 0.271 / 0.020 / 0.164 / 0.029 / 0.245 / 0.274 |
+| AMSPBH (B1) | cross-seed | 0.504 / 0.012 / 0.099 / 0.024 / 0.236 / 0.128 |
+
+All 132 registered bank matchups across amendments 5 and 6 are now complete: 99 from the three uniform-trained arms and 33 for AMSPBH. The B1 cross-variant source list contains all three uniform variants and no F25 source; the cross-seed records pair each B1 pursuer only with the other two F25 seeds.
 
 <a id="d4"></a>
 

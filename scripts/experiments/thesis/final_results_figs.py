@@ -1,16 +1,16 @@
-"""FINAL_RESULTS figures and numbers: post-hoc re-analysis of F37's existing evaluation files (no new runs).
+"""FINAL_RESULTS figures and numbers, re-analyzed from F37 evaluations (no new simulation runs).
 
-- Generalisation pools use stage-23 evaders only (F37 registered stages 23 + 25):
-  cross bank  = stage-23 evaders of F25 / F33 / F35 / F39 / F36, own campaign excluded, equal weight per campaign;
-  final set   = stage-23 evaders of F23 / F24 / F27 / F25, own campaign excluded, equal weight per campaign;
-  common bank = for a pursuer of seed s, the stage-23 evaders of all five cross-bank families from the other two seeds
-                (the same 10 evaders for every pursuer of that seed), equal weight per family.
-- Uniform arms are evaluated against the same Hedge-era benchmark pools; their own campaigns are not in those pools,
-  so their cross/final pools do not exclude the corresponding Hedge campaign. The common bank remains the same 10
-  stage-23 opponents per seed.
+- Historical F37 generalisation pools use stage-23 evaders only:
+  legacy cross bank  = F25 / F33 / F35 / F39 / F36, own campaign excluded, equal weight per campaign;
+  final set          = F23 / F24 / F27 / F25, own campaign excluded, equal weight per campaign;
+  legacy common bank = for a pursuer of seed s, the same 10 other-seed opponents from the five legacy families,
+                       equal weight per family.
+- F37 amendment 5's uniform-arm cross-variant and cross-seed results, extended to B1 by amendment 6, are read from
+  F37_final_eval/uniform_banks/results.json and plotted with the final set in chart 4; these banks are arm-specific.
+- The legacy common bank remains the same 10 stage-23 opponents per seed.
 - AMSPBH evaders (chart 5): stage-23 F25 evaders from the other two seeds (never the AMSPBH pursuer's own campaign).
 - Estimator w/ RLS evaders (chart 6): stage-23 F36 evaders from the other two seeds.
-- Chart 9: uniform pursuers against the Hedge-era stage-23 evader sources (F36 / F35 / F33 / F25).
+- Chart 9: uniform and AMSPBH pursuers against F25 and the uniform-trained arms' stage-23 evaders.
 - APF evader (chart 4 group, chart 7): scripted `apf_evader` (Sanchez Roncero et al. 2026; F37 amendment 3), one
   evaluation per pursuer (`evals/{cond}_s{seed}_apf.json`).
 - Switch test unchanged (stage-25 final evaders). Failure-penalized time: among episodes alive at the switch, time from
@@ -179,24 +179,6 @@ def add_apf_outcomes(res):
             row["apf_evader_fail"] = outcomes["evader_oob"] + outcomes["evader_crash"]
         for metric in ("timeout", "evader_fail"):
             key = f"apf_{metric}"
-            res[cond]["mean"][key] = float(np.mean([per[str(seed)][key] for seed in SEEDS]))
-
-
-EVADER_SOURCES = (("V2", "F36"), ("V1", "F35"), ("B2", "F33"), ("B1", "F25"))
-
-
-def add_evader_source_j(res):
-    """J against the stage-23 evaders of each pursuer variant, from the other two seeds (chart 9)."""
-    for cond in MAIN:
-        per = res[cond]["per_seed"]
-        for seed in SEEDS:
-            cross = {o: m for o, m in _pool(cond, seed, "cross").items() if _camp(o)[3] == 23 and _camp(o)[2] != seed}
-            for src, fam in EVADER_SOURCES:
-                recs = [m["neutralization_rate"] for o, m in cross.items() if _camp(o)[1] == fam]
-                assert len(recs) == 2, (cond, seed, fam, len(recs))
-                per[str(seed)][f"evsrc_{src}_j"] = float(np.mean(recs))
-        for src, _ in EVADER_SOURCES:
-            key = f"evsrc_{src}_j"
             res[cond]["mean"][key] = float(np.mean([per[str(seed)][key] for seed in SEEDS]))
 
 
@@ -377,7 +359,7 @@ def _bar(ax, res, cond, key, x, width, hatch=None):
 
 
 def _note(fig, note):
-    text = "Bars: mean of 3 seeds; whiskers: seed min-max (not confidence intervals)."
+    text = "Bars: mean of 3 seeds; whiskers: seed min-max."
     if note:
         text += " " + note
     fig.text(0.5, -0.02, textwrap.fill(text, 125), ha="center", va="top", fontsize=9)
@@ -443,7 +425,7 @@ def chart_hedge_floor(c):
     """D3 ablation: (a) D4's screen over Hedge's uniform floor; (b) gamma 0.7 (F36) vs 1.0 on the F37 protocol."""
     d4 = _load(os.path.join(D4, "results.json"))
     fig, ax = plt.subplots(figsize=(10.5, 5.8), layout="constrained")
-    _style(ax, "Common-bank neutralization rate J", 1.0)
+    _style(ax, "Neutralization rate J", 1.0)
     gammas = d4["gammas"]
     for i, g in enumerate(gammas):
         tag = f"g{round(g * 10):02d}"
@@ -454,20 +436,21 @@ def chart_hedge_floor(c):
         ax.errorbar(i, mean, yerr=[[mean - min(vals)], [max(vals) - mean]], fmt="none", ecolor="#222222",
                     elinewidth=1.5, capsize=4, capthick=1.5, zorder=3)
         ax.text(i, mean + 0.02 + (max(vals) - mean), f"{mean:.3f}", ha="center", va="bottom", fontsize=9)
-    ax.set_xticks(range(len(gammas)), [f"γ = {g:.1f}" + (" (F36)" if g == 0.7 else " (uniform)" if g == 1.0 else "")
+    ax.set_xticks(range(len(gammas)), [f"γ = {g:.1f}" + (" (F36)" if g == 0.7 else "")
                                        for g in gammas])
     ax.set_title("Hedge uniform floor: screening against F25 / F33 evaders (↑)")
     _note(fig, "D4 screen: each stage-24 pursuer against the same 12 evaders (F25 and F33, 3 seeds, stages 23 and 25); "
                "equal weight per family. γ is the uniform share mixed into Hedge's opponent sampling for both roles.")
     _save(fig, "fig10_hedge_floor_screen.png")
-    chart_grouped(c, ("post_switch_j", "final_j", "cross_j", "common_j", "apf_j"),
-                  ("Post-switch", "Final set", "Cross bank", "Common bank", "APF evader"),
+    chart_grouped(c, ("post_switch_j", "final_j", "apf_j"),
+                  ("Post-switch", "Final set", "APF evader"),
                   "Uniform sampling vs Hedge (γ = 0.7) on the full test protocol (↑)", "Neutralization rate J", 1.0,
                   "{:.3f}", "fig11_uniform_vs_hedge_j.png",
-                  "Same estimator, RLS and training otherwise; generalization pools use stage-23 evaders.",
+                  "Same estimator, RLS and training otherwise. Legacy cross/common-bank results are omitted; "
+                  "the current arm-specific banks are shown in the generalization chart.",
                   width=12, conds=("V2", "V2_uniform"))
     chart_grouped(c, ("exploitability_thesis", "exploitability_roncero"),
-                  ("Thesis-rule exploiter", "Roncero-rule exploiter"),
+                  ("Thesis-rule exploiter", "AMSPBH-rule exploiter"),
                   "Uniform sampling vs Hedge (γ = 0.7): exploitability (↓)", "Exploitability = 1 - J", 1.0,
                   "{:.3f}", "fig12_uniform_vs_hedge_exploitability.png",
                   "One exploiter per pursuer and rule, trained 100M frames against the frozen stage-24 pursuer.",
@@ -491,13 +474,78 @@ def chart_rls_evaders(c):
                   "flags can co-occur. J is the union of capture, exit and crash.", width=12)
 
 
-def chart_evader_sources(c):
-    chart_grouped(c, tuple(f"evsrc_{src}_j" for src, _ in EVADER_SOURCES),
-                  tuple(f"{NAMES[src]} evaders" for src, _ in EVADER_SOURCES),
-                  "Neutralization rate against Hedge-trained stage-23 evader sources (↑)",
-                  "Neutralization rate J", 1.0, "{:.3f}", "fig9_evader_sources.png",
-                  "F36 / F35 / F33 / F25 benchmark evaders from the other two seeds, the same opponents for every pursuer of a seed.",
-                  width=11)
+def chart_evader_sources():
+    path = os.path.join(F37, "uniform_banks", "results.json")
+    bank_results = _load(path)["conditions"]
+    pursuers = ("V2_uniform", "V1_uniform", "B2_uniform", "B1")
+    sources = (
+        ("thesis-F25-roncero-z22-15s-", "AMSPBH evaders (F25)", "B1"),
+        ("thesis-D4-hedge-g10-", "Estimator w/ RLS evaders", "V2_uniform"),
+        ("thesis-D5-uniform-est-fixed-", "Estimator w/o RLS evaders", "V1_uniform"),
+        ("thesis-D5-uniform-plain-", "Plain evaders", "B2_uniform"),
+    )
+    fig, ax = plt.subplots(figsize=(12, 5.8), layout="constrained")
+    _style(ax, "Neutralization rate J", 1.0)
+    ax.set_xlim(-0.5, len(sources) - 0.5)
+    for group_index, (prefix, _, own_variant_pursuer) in enumerate(sources):
+        for cond_index, cond in enumerate(pursuers):
+            x = group_index + (cond_index - (len(pursuers) - 1) / 2) * 0.19
+            if cond == own_variant_pursuer:
+                per_seed = []
+                for seed in SEEDS:
+                    source_means = bank_results[cond]["per_seed"][str(seed)]["cross_variant"]["source_means"]
+                    assert not any(campaign.startswith(prefix) for campaign in source_means), (cond, seed, prefix)
+                    per_seed.append(bank_results[cond]["per_seed"][str(seed)]["cross_seed"]["J"])
+            else:
+                per_seed = []
+                for seed in SEEDS:
+                    source_means = bank_results[cond]["per_seed"][str(seed)]["cross_variant"]["source_means"]
+                    values = [metrics["J"] for campaign, metrics in source_means.items()
+                              if campaign.startswith(prefix)]
+                    assert len(values) == 3, (cond, seed, prefix, len(values))
+                    per_seed.append(float(np.mean(values)))
+            mean = float(np.mean(per_seed))
+            ax.bar(x, mean, width=0.2, color=COLORS[cond], alpha=0.8, zorder=2)
+            ax.errorbar(x, mean, yerr=[[mean - min(per_seed)], [max(per_seed) - mean]], fmt="none",
+                        ecolor="#222222", elinewidth=1.5, capsize=4, capthick=1.5, zorder=3)
+    ax.set_xticks(range(len(sources)), [label for _, label, _ in sources])
+    handles = [Patch(facecolor=COLORS[cond], alpha=0.8, label=NAMES[cond]) for cond in pursuers]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False, fontsize=9)
+    ax.set_title("Pursuer performance against current evader variants (↑)", pad=35)
+    _note(fig, "Non-own-variant bars use cross-variant banks (3 source seeds); own-variant bars use cross-seed banks "
+               "(the other 2 evader seeds per pursuer). Whiskers show pursuer-seed min-max.")
+    _save(fig, "fig9_evader_sources.png")
+
+
+def chart_generalisation(res):
+    path = os.path.join(F37, "uniform_banks", "results.json")
+    bank_results = _load(path)["conditions"]
+    conds = ("V2_uniform", "V1_uniform", "B2_uniform", "B1")
+    groups = ("Final set", "Cross-variant bank", "Cross-seed bank", "APF evader")
+    bank_keys = (None, "cross_variant", "cross_seed", "apf")
+    fig, ax = plt.subplots(figsize=(11, 5.8), layout="constrained")
+    _style(ax, "Neutralization rate J", 1.0)
+    ax.set_xlim(-0.5, len(groups) - 0.5)
+    for group_index, bank in enumerate(bank_keys):
+        for cond_index, cond in enumerate(conds):
+            x = group_index + (cond_index - (len(conds) - 1) / 2) * 0.19
+            if bank is None:
+                values = [res[cond]["per_seed"][str(seed)]["final_j"] for seed in SEEDS]
+            elif bank == "apf":
+                values = [res[cond]["per_seed"][str(seed)]["apf_j"] for seed in SEEDS]
+            else:
+                values = [bank_results[cond]["per_seed"][str(seed)][bank]["J"] for seed in SEEDS]
+            mean = float(np.mean(values))
+            ax.bar(x, mean, width=0.17, color=COLORS[cond], alpha=0.8, zorder=2)
+            ax.errorbar(x, mean, yerr=[[mean - min(values)], [max(values) - mean]], fmt="none",
+                        ecolor="#222222", elinewidth=1.5, capsize=4, capthick=1.5, zorder=3)
+    ax.set_xticks(range(len(groups)), groups)
+    handles = [Patch(facecolor=COLORS[cond], alpha=0.8, label=NAMES[cond]) for cond in conds]
+    ax.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=4, frameon=False, fontsize=9)
+    ax.set_title("Generalization against the final set, current banks, and APF evader (↑)", pad=35)
+    _note(fig, "Final set is shared across arms. Cross-variant excludes the pursuer's own variant; cross-seed uses "
+               "the same arm's evaders from the other two seeds. Banks are arm-specific; APF is a scripted evader.")
+    _save(fig, "fig4_generalisation.png")
 
 
 def chart_apf(c):
@@ -539,7 +587,7 @@ def chart_stage_curves(name="fig8_by_evader_stage.png"):
         ax.set_xticks(stages[::2] + [stages[-1]] if stages[-1] not in stages[::2] else stages[::2])
         ax.set_xlabel("Evader stage")
     fig.legend(*axes[0].get_legend_handles_labels(), loc="outside upper center", ncol=4, frameon=False, fontsize=9)
-    fig.text(0.5, -0.02, textwrap.fill("Lines: mean of 3 seeds; bands: seed min-max (not confidence intervals). Each "
+    fig.text(0.5, -0.02, textwrap.fill("Lines: mean of 3 seeds; bands: seed min-max. Each "
                                        "campaign's final stage-24 pursuer against its own campaign's evaders "
                                        "(in-campaign evaluation, so the evader sets differ by campaign).", 140),
              ha="center", va="top", fontsize=9)
@@ -559,27 +607,17 @@ def charts(res, include_apf=True):
                  "(15 s minus switch time). Pursuers ordered by their mean over both directions, shortest (best) first.",
                  descending=False)
     chart_grouped(c, ("exploitability_thesis", "exploitability_roncero"),
-                  ("Thesis-rule exploiter", "Roncero-rule exploiter"),
+                  ("Thesis-rule exploiter", "AMSPBH-rule exploiter"),
                   "Exploitability against a fresh exploiter (↓)", "Exploitability = 1 - J", 1.0,
                   "{:.3f}", "fig3_exploitability.png",
                   "One exploiter per pursuer and rule, trained 100M frames against the frozen stage-24 pursuer.")
-    keys, groups = ("final_j", "cross_j", "common_j"), ("Final set", "Cross bank", "Common bank")
-    note = ("Stage-23 evaders. Final: F23 / F24 / F27 / F25. Cross: the five Hedge-era benchmark campaigns; "
-            "uniform campaigns are not in those pools. Common: the same 10 other-seed evaders for every pursuer.")
-    if include_apf:
-        keys += ("apf_j",)
-        groups += ("APF evader",)
-        note += " APF: scripted artificial-potential-field evader (Sanchez Roncero et al. 2026)."
-    chart_grouped(c, keys, groups,
-                  "Generalization against unseen evaders (↑)",
-                  "Neutralization rate J", 1.0, "{:.3f}", "fig4_generalisation.png", note,
-                  width=9.6)
+    chart_generalisation(c)
     chart_amspbh(c)
     chart_rls_evaders(c)
     chart_stage_curves()
     if include_apf:
         chart_apf(c)
-        chart_evader_sources(c)
+    chart_evader_sources()
     if "V2_uniform" in c:
         chart_hedge_floor(c)
 
@@ -632,7 +670,6 @@ def main():
         res = analyse()
         with open(os.path.join(OUT, "final_results.json"), "w") as f:
             json.dump(res, f, indent=1)
-    add_evader_source_j(res["conditions"])
     charts(res, include_apf=not args.exclude_apf)
     if not args.charts_only:
         winrate()
