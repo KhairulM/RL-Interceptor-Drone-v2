@@ -395,8 +395,8 @@ def chart_switch(res, key, title, xlabel, xmax, name, note, descending=True):
                 markeredgecolor="#222222", markeredgewidth=1.5, linestyle="none", zorder=4)
     ax.set_yticks(range(len(order)), [NAMES[c] for c in order])
     ax.set_ylabel("Pursuer")
-    handles = [Patch(facecolor="#dddddd", edgecolor="#222222", label="F27† → Plain / AMSPBH"),
-               Patch(facecolor="#dddddd", edgecolor="#222222", hatch="//", label="Plain / AMSPBH → F27†"),
+    handles = [Patch(facecolor="#dddddd", edgecolor="#222222", label="Luring → Plain / AMSPBH"),
+               Patch(facecolor="#dddddd", edgecolor="#222222", hatch="//", label="Plain / AMSPBH → Luring"),
                Line2D([], [], marker="D", markersize=8, markerfacecolor="#dddddd", markeredgecolor="#222222",
                       markeredgewidth=1.5, linestyle="none", label="Mean over both directions")]
     ax.legend(handles=handles, title="Switch direction", loc="lower center",

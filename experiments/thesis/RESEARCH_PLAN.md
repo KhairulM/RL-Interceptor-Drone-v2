@@ -160,6 +160,22 @@ Pool split (§5) fixed before any D-run.
 - **Cost.** 6 campaigns x ~11 h on three Isaac slots (~22 h), then 138 evaluation jobs incl. 12 exploiters (~6 h). Driver `exps/d5_uniform_v1_b2.py` (`run.py --exp D5`), lanes `thesis-d5-lane{0,1,2}`.
 - **Status.** Complete 2026-12-12 15:17 KST; results analyzed and prediction scored 2026-12-12. The V1 prediction held; the B2 prediction did not. See [RESULTS § D5](RESULTS.md#d5-uniform-v1-b2).
 
+#### D4_uniform_thrust09 (registered 2026-12-13; one additional seed)
+- **Question.** Train one additional uniform-sampled V2-style pursuer/evader self-play campaign with the Crazyflie controller's maximum thrust ratio set to 0.9.
+- **Design.** Seed 300; thesis V7; same F36 estimator and live RLS overrides; `hedge_gamma = 1.0` on both roles; 26 stages x 50M frames. The only training-setting change from the original D4 uniform arm is `max_thrust_ratio = 0.9` in `omni_drones/robots/assets/usd/crazyflie.yaml`. The original D4 uniform campaigns used the prior 1.0 setting. Keep the existing domain randomisation unchanged.
+- **Scope.** Descriptive training follow-up only; no F37 evaluation or seed-level causal claim is registered. Seed 300 differs from the original seeds as well as the thrust ratio.
+- **Driver/output.** `run.py --exp D4u09`; first run a two-stage smoke, then `thesis-D4-uniform-t09-est-rls-s300` if it passes.
+- **Prediction.** None.
+- **Status.** Two-stage smoke passed 2026-12-13 21:55 KST; full campaign completed 2026-12-14 03:25 KST (all 26 stages, exit 0). Training only; no F37 evaluation.
+
+#### D6_uniform_gru_rls (registered 2026-12-14, user request)
+- **Question.** How does uniform-sampled self-play with the capped GRU estimator and its online RLS readout perform?
+- **Training.** Seeds 0 / 100 / 200; thesis V7, 26 alternating warm-started stages x 50M frames, 4096 environments, GAE cut at truncation, shared Hedge gamma 1.0 (uniform). Use F39's F38b capped GRU with its validation-tuned RLS (delta 0.01, forgetting 0.999), active during pursuer training and in frozen pursuer opponents during evader training. Episode resets, target and horizon match F39. The evader observes no estimator output. Set both drones' controller thrust ratio to 1.0 for training and evaluation, matching the original campaigns without changing the current 0.9 Crazyflie asset. External experiment logging is disabled.
+- **Evaluation.** Stage-24 pursuers, live RLS only: F37 switch and fixed controls, own 100M-frame thesis-rule and Roncero-rule exploiters, F37 legacy cross and final banks, and APF. Also use stage-23 uniform-arm banks: cross-variant is all three existing uniform arm families plus F25 (12 opponents), and cross-seed is the other two new-arm evaders. Minimum 2048 episodes per matchup. Existing arm banks and results remain unchanged.
+- **Contrasts.** Pair seeds against uniform MLP+RLS, fixed MLP and plain on matched tests; cross-variant banks differ by arm and are descriptive. F39 differs in both sampler and RLS and is not an isolated RLS comparison. No frozen-readout evaluation is requested.
+- **Predictions.** None.
+- **Status.** Two-role smoke passed. An initial three-lane launch was stopped during stage-0 startup to disable inherited online logging; no checkpoints were produced. Three campaigns restarted locally with logging disabled; evaluation follows training.
+
 ### Phase A: online adaptation
 
 Settings: **S1** within-episode (state reset per episode); **S2** across-episode (30 consecutive episodes vs the same evader, area under `J` vs episode index); **S3** switch (evader switches at t = 0.5 s; recovery time).

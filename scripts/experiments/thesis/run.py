@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.join(HERE, "exps"))
 # (their rules were removed on 2026-12-02; restore point: git commit 7890f41).
 EXPERIMENTS = {
     "D4": "d4_hedge_uniform_floor:run_d4",
+    "D4u09": "d4_uniform_thrust09:run_d4_uniform_thrust09",
     "F33": "f33_plain_v7:run_f33",
     "F34": "f34_estimator_v7:run_f34",
     "F35": "f35_f36_estimator_sp:run_f35",
@@ -28,6 +29,7 @@ EXPERIMENTS = {
     "F37xu": "f37_cross_uniform:run_f37_cross_uniform",
     "F37uvb": "f37_uniform_banks:run_f37_uniform_banks",
     "D5": "d5_uniform_v1_b2:run_d5",
+    "D6": "d6_uniform_gru_rls:run_d6",
     "F38": "f38_gru_estimator:run_f38",
     "F38b": "f38_gru_estimator:run_f38b",
     "F39": "f39_gru_sp:run_f39",

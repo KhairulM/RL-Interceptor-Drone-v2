@@ -246,6 +246,140 @@ def test_d5_uniform_v1_b2_arms_match_v1_b2_evaluation(mods):
     assert d5.ARMS["B2_uniform"][1]() is None
 
 
+def test_d6_uniform_gru_rls_jobs_and_banks(mods):
+    _, f37 = mods
+    import d6_uniform_gru_rls as d6
+    import f37_uniform_eval as uni
+
+    camps, p_ov, e_ov, owner, _ = f37.arm(d6.COND)
+    assert camps == d6.CAMPAIGNS and owner == d6.COND and d6.COND not in f37.CONDS
+    for role, ov in (("pursuer", p_ov), ("evader", e_ov)):
+        assert "task.adapt.freeze=false" in ov
+        assert "task.adapt.kind=gru" in ov and d6.THRUST in ov
+        assert ("task.adapt.enabled=true" if role == "pursuer" else "task.adapt.opp_side=true") in ov
+    jobs = uni.jobs(d6.COND)
+    assert Counter(j[0] for j in jobs) == {"switch": 6, "fixed": 6, "exploiter": 6, "eval": 6, "pool": 45}
+    for kind, _, _, args in jobs:
+        assert d6.THRUST in (args[4] if kind == "exploiter" else args[3])
+        assert "task.adapt.freeze=false" in (args[4] if kind == "exploiter" else args[3])
+    bank_jobs = d6.bank_jobs()
+    assert len(bank_jobs) == 12
+    for seed, campaign in zip(d6.SEEDS, camps):
+        variant = [p for j in bank_jobs if f"d6_s{seed}_cross_variant_" in j[1] for p in j[3][0]]
+        cross_seed = [p for j in bank_jobs if f"d6_s{seed}_cross_seed_" in j[1] for p in j[3][0]]
+        assert len(variant) == 9
+        assert {p["id"].split("/")[0] for p in cross_seed} == set(camps) - {campaign}
+        assert all(p["metadata"]["stage"] == 23 for p in variant + cross_seed)
+        assert all(j[3][1] == f37._pursuer_ckpt(campaign) and d6.THRUST in j[3][3]
+                   for j in bank_jobs if f"d6_s{seed}_" in j[1])
+
+
+def test_d6_smoke_uses_uniform_live_gru_and_thrust(mods, monkeypatch):
+    import d6_uniform_gru_rls as d6
+    from types import SimpleNamespace
+
+    calls = []
+    monkeypatch.setattr(d6.os.path, "isfile", lambda path: True)
+    monkeypatch.setattr(d6, "run_campaign", lambda *args, **kwargs: calls.append((args, kwargs)))
+    monkeypatch.setattr(d6, "wait_campaign", lambda name: None)
+    monkeypatch.setattr(d6, "check_campaign_log", lambda name, stages: None)
+    monkeypatch.setattr(d6, "log_progress", lambda message: None)
+    d6.run_d6(SimpleNamespace(smoke=True))
+    assert len(calls) == 1
+    args, kwargs = calls[0]
+    assert args == (d6.SMOKE, d6.THESIS_TASK, 0)
+    assert kwargs["smoke_stages"] == 2
+    assert kwargs["campaign_overrides"] == {"hedge_gamma": 1.0, "wandb_mode": "disabled"}
+    assert all(d6.THRUST in ov and "task.adapt.freeze=false" in ov
+               for ov in kwargs["role_overrides"].values())
+
+
+def test_d6_campaign_log_requires_both_roles_and_modes(mods, monkeypatch, tmp_path):
+    import d6_uniform_gru_rls as d6
+    monkeypatch.setattr(d6.common, "SELFPLAY_OUT", str(tmp_path))
+    path = tmp_path / "smoke_log.txt"
+    entries = []
+    for stage, role in ((0, "pursuer"), (1, "evader")):
+        for mode in ("train", "eval"):
+            entries.append(
+                f"Passing the following args to the base kit application: stage{stage}_{role}_{mode}_out.json "
+                f"{d6.THRUST} task.adapt.kind=gru task.adapt.freeze=false wandb.mode=disabled\n{d6.THRUST_LOG}\n"
+            )
+    path.write_text("".join(entries))
+    d6.check_campaign_log("smoke", 2)
+    path.write_text("".join(entries[:-1]))
+    with pytest.raises(RuntimeError, match="missing verified"):
+        d6.check_campaign_log("smoke", 2)
+
+
+def test_d6_rejects_missing_or_short_evaluation_matchups(mods, tmp_path):
+    import json
+    import d6_uniform_gru_rls as d6
+
+    path = tmp_path / "eval.json"
+    job = ("pool", str(path), None, ([{"id": "evader"}], "checkpoint", 0, [], None))
+    path.write_text(json.dumps({"matchups": {"evader": {"episodes": 2048}}}))
+    d6.validate_jobs([job])
+    path.write_text(json.dumps({"matchups": {"evader": {"episodes": 2047}}}))
+    with pytest.raises(RuntimeError, match="only 2047"):
+        d6.validate_jobs([job])
+    path.write_text(json.dumps({"matchups": {"wrong": {"episodes": 2048}}}))
+    with pytest.raises(RuntimeError, match="expected matchups"):
+        d6.validate_jobs([job])
+
+
+def test_d6_evaluation_log_requires_successful_configured_worker(mods, tmp_path):
+    import d6_uniform_gru_rls as d6
+
+    path = tmp_path / "eval.json"
+    log = tmp_path / "eval_log.txt"
+    job = ("pool", str(path), None, ())
+    good = (f"### attempt 0\nrun_stage.py {d6.THRUST} task.adapt.kind=gru task.adapt.freeze=false wandb.mode=disabled\n"
+            f"{d6.THRUST_LOG}\n### exit 0 after 1 s\n")
+    log.write_text(good)
+    d6.audit_job_logs([job])
+    log.write_text(good + "### attempt 1\n### exit 1 after 1 s\n")
+    with pytest.raises(RuntimeError, match="missing successful"):
+        d6.audit_job_logs([job])
+
+
+def test_d6_analysis_reports_matched_contrasts_and_banks(mods, monkeypatch, tmp_path):
+    import json
+    import d6_uniform_gru_rls as d6
+    import final_results_figs as figs
+
+    metrics = ("post_switch_j", "failure_penalized_time_s", "exploitability_thesis", "exploitability_roncero",
+               "final_j", "cross_j", "common_j", "apf_j")
+    baseline = {arm: {"per_seed": {str(s): {m: 0.1 for m in metrics} for s in d6.SEEDS}}
+                for arm in ("V2_uniform", "V1_uniform", "B2_uniform")}
+    (tmp_path / "final_results.json").write_text(json.dumps({"conditions": baseline}))
+    monkeypatch.setattr(figs, "OUT", str(tmp_path))
+    monkeypatch.setattr(d6, "ROOT", str(tmp_path))
+    monkeypatch.setattr(d6, "RESULTS", str(tmp_path / "results.json"))
+    monkeypatch.setattr(d6, "validate_jobs", lambda jobs: None)
+    monkeypatch.setattr(d6, "audit_job_logs", lambda jobs: None)
+    monkeypatch.setattr(figs, "pools", lambda cond, seed: {k: {"j": 0.5} for k in ("final", "cross", "common")})
+    monkeypatch.setattr(figs, "switch_breakdown", lambda cond, seed: (
+        {t: {"post_switch_j": 0.5, "failure_penalized_time_s": 1.0} for t in figs.SWITCH_STEPS}, {}))
+    monkeypatch.setattr(figs, "exploiter", lambda cond, seed, rule: {"j": 0.5})
+    monkeypatch.setattr(figs, "apf", lambda cond, seed: {"j": 0.5})
+    matchup = {"neutralization_rate": 0.5, "capture_rate": 0.4, "outcomes": {"timeout": 0.5}, "episodes": 2048}
+    monkeypatch.setattr(d6.banks, "_legacy_f25_records", lambda cond, seed, opps: {
+        p["id"]: (matchup, "f25.json") for p in opps})
+    jobs = []
+    for seed in d6.SEEDS:
+        for group, count in (("cross_variant", 9), ("cross_seed", 2)):
+            path = tmp_path / f"d6_s{seed}_{group}_batch00.json"
+            path.write_text(json.dumps({"matchups": {f"campaign{i}/evader:s23": matchup for i in range(count)}}))
+            jobs.append(("pool", str(path), None, ()))
+    d6.analyse(jobs)
+    result = json.loads((tmp_path / "results.json").read_text())
+    assert result["contrasts"]["V2_uniform"]["common_j"]["per_seed"] == pytest.approx([0.4, 0.4, 0.4])
+    assert len(result["per_seed"]["0"]["cross_variant"]["matchups"]) == 12
+    assert len(result["per_seed"]["0"]["cross_seed"]["matchups"]) == 2
+    assert (tmp_path / "summary.md").is_file()
+
+
 def test_f37_uniform_bank_job_design(mods):
     _, f37 = mods
     import f37_uniform_banks as banks

@@ -56,6 +56,10 @@ def arm(cond):
     if cond == "V3":
         o = f39.overrides(True)
         return f39.CAMPAIGNS, o["pursuer"], o["evader"], "V3", f33.CAMPAIGNS
+    if cond == "GRU_rls_uniform":
+        import d6_uniform_gru_rls as d6
+        o = d6.overrides()
+        return d6.CAMPAIGNS, o["pursuer"], o["evader"], cond, f33.CAMPAIGNS
     if cond in ("V1_full", "V2_full"):    # test-time swap to F38's uncapped MLP (user, 2026-12-04); owners' exploiters
         o = full_mlp_overrides(freeze=cond == "V1_full")
         camps = f3536.campaigns("F35" if cond == "V1_full" else "F36")

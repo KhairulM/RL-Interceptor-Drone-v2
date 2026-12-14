@@ -562,6 +562,17 @@ class PursuitEvasion(IsaacEnv):
             self.evader_model_name, "PIDRateController",
             device=str(self.device), name="evader",
         )
+        thrust_ratio = self.cfg.task.get("max_thrust_ratio_override")
+        if thrust_ratio is not None:
+            thrust_ratio = float(thrust_ratio)
+            if not math.isfinite(thrust_ratio) or not 0.0 <= thrust_ratio <= 1.0:
+                raise ValueError(f"invalid max_thrust_ratio_override: {thrust_ratio}")
+            for controller in (self.pursuer_controller, self.evader_controller):
+                if thrust_ratio < float(controller.min_thrust_ratio):
+                    raise ValueError("max_thrust_ratio_override is below the controller minimum")
+                controller.max_thrust_ratio = thrust_ratio
+            print(f"CTBR max_thrust_ratio override: pursuer={self.pursuer_controller.max_thrust_ratio}, "
+                  f"evader={self.evader_controller.max_thrust_ratio}", flush=True)
         kit_utils.create_ground_plane(
             "/World/defaultGroundPlane",
             static_friction=1.0, dynamic_friction=1.0, restitution=0.0,

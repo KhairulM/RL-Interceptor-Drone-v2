@@ -75,14 +75,30 @@ Alternating self-play, 26 stages x 50M frames:
 
 In the estimator campaigns the evader trains against frozen pursuers that use the same estimator; the evaders themselves always get the plain observation.
 
+**Evader-family differences: estimator training set vs. final set**
+
+| Family | Estimator-training use | Final-set use | Rule / opponent setup | Sampling |
+|---|---|---|---|---|
+| **F23** | None | Stage-23 evaders | Earlier **V3** rules with a boundary-proximity penalty | Uniform unintentionally, despite Hedge registration |
+| **F24** | None | Stage-23 evaders | **V3b**: V3 with the boundary margin reduced from 0.5 m to 0.3 m | Hedge |
+| **Luring** | None for the basis; F34 test recordings include the three stage-25 evaders | Stage-23 evaders | **V4**: V3 with the dense boundary reward penalty removed | Hedge |
+| **F25 AMSPBH** | Stages 1, 5, 9, 13, 17 and 21 from seeds 0 and 100 | Stage-23 evaders from all three seeds | **Roncero rules**, 2.2 m ceiling, 15 s horizon | Hedge |
+| **F33 Plain** | Stages 1, 5, 9, 13, 17 and 21 from seeds 0 and 100 | Not in the registered historical final set | Final **V7** thesis rules | Hedge |
+
+- **F25 is the only family directly shared by both sets.** Its estimator-training data uses earlier stages and only seeds 0 and 100; the final set uses stage-23 evaders from all three seeds.
+- **F33 is training-only in this comparison.** F34 did not train on F33 stages 23 or 25, and F33 is not a source campaign in the historical final set.
+- **F23, F24 and Luring are final-set-only families.** F23 used V3 rules and uniform sampling; F24 changed to V3b with Hedge and a 0.3 m boundary margin; Luring removed the dense boundary penalty entirely while retaining Hedge.
+- **Luring is also part of F34's test pool only for its stage-25 evaders.** F34 explicitly held out stages 23 and 25 from basis fitting, but used seed-200 policies plus the three Luring final evaders for test scoring.
+- **The rule families differ materially.** F25 uses Roncero rules. F33 uses final V7 rules. F23, F24 and Luring use older V3, V3b and V4 rules, respectively.
+
 ### A.5 Tests
 
 Policies marked **†** in this document were trained under earlier thesis rules (V3 / V3b / V4, before the final rules). They appear only as fixed test opponents or in the labelled ablation D5.
 
 **1. Switch test (adaptation to a new opponent).**
 - *Setup:* each episode starts against one evader, and at 0.5, 1.0, 1.5 or 2.0 s the evader is swapped for a different one. The evader policy changes mid-episode; the drone and its state stay the same.
-- *Pair:* the F27† final evader (stage 25) and a plain-campaign final evader (Plain's for Plain and the estimator arms, AMSPBH's for AMSPBH), both from the next seed.
-- *Directions:* both (F27† → plain, plain → F27†), at least 2048 episodes per run.
+- *Pair:* the Luring† final evader (stage 25) and a plain-campaign final evader (Plain's for Plain and the estimator arms, AMSPBH's for AMSPBH), both from the next seed.
+- *Directions:* both (Luring† → plain, plain → Luring†), at least 2048 episodes per run.
 - **Post-switch J:** J over the episodes still running at the switch.
 - **Failure-penalized time:** among the same episodes, the time from the switch to neutralisation. Episodes that are never neutralised count the remaining horizon (15 s minus the switch time). Lower is better.
 - *Averaging:* both metrics are averaged over switch times, then over directions, then over seeds.
@@ -93,7 +109,7 @@ Policies marked **†** in this document were trained under earlier thesis rules
 - One exploiter per pursuer and rule, so this is an empirical bound, not an exact best response.
 
 **3. Generalisation (unseen learned evaders), all with stage-23 evaders.**
-- **Final set:** unchanged: stage-23 evaders from F23†, F24†, F27† and F25 (AMSPBH); a Hedge-trained pursuer excludes its own campaign.
+- **Final set:** unchanged: stage-23 evaders from F23†, F24†, Luring† and F25 (AMSPBH); a Hedge-trained pursuer excludes its own campaign.
 - **Cross-variant bank (F37 amendment 5; evaluated):** for a pursuer from uniform-trained arm *A*, use F25 AMSPBH evaders plus every stage-23 evader from the other two uniform-trained arms, across all three seeds. This gives 9 opponents per pursuer: three F25 evaders and six evaders from the other arms. Give equal weight to each seed-specific source campaign. The bank is arm-specific; exclude all evaders from the pursuer's own variant.
 - **Cross-seed bank (F37 amendment 5; evaluated):** for a pursuer from arm *A* and seed *s*, use that same arm's stage-23 evaders from the other two seeds. This gives two opponents per pursuer; the bank is specific to the pursuer's arm and seed, not shared across arms.
 - **Legacy F37 pools:** historical “cross bank” and “common bank” values in [RESULTS.md](RESULTS.md) use the old F37 pools: cross bank = F25/F33/F35/F36/F39, with a Hedge-trained pursuer excluding its own campaign; common bank = the same 10 other-seed opponents from those five families. These values are not results for the new cross-variant or cross-seed banks.
@@ -250,7 +266,7 @@ The matrices show each campaign's in-campaign trajectory, not a head-to-head ran
 
 Offline, on the recordings used to train our estimator; the predictor is fed its own inputs at every step of the recorded episodes ([RESULTS § F41](RESULTS.md#f41)). Errors: evader position 1 / 5 / 10 steps ahead (m), and the evader's velocity change over 10 steps (m/s).
 
-| predictor | position, 1 step | position, 5 steps | position, 10 steps | velocity change | velocity change, F27† evaders |
+| predictor | position, 1 step | position, 5 steps | position, 10 steps | velocity change | velocity change, Luring† evaders |
 |---|---|---|---|---|---|
 | constant velocity | 0.0008 | 0.0153 | 0.0579 | 0.550 | 0.615 |
 | OPEN EPN, K = 5 (as published) | 0.0215 | 0.0254 | — | — | — |
@@ -265,9 +281,9 @@ Offline, on the recordings used to train our estimator; the predictor is fed its
 
 ### D2. Estimator types: GRU vs MLP vs other estimators
 
-**Offline prediction error** (mean |error| of the evader's velocity change over 0.2 s, m/s; test set = seed-200 Plain and AMSPBH evaders plus the F27† final evaders; [RESULTS § F34/F38](RESULTS.md#f38)):
+**Offline prediction error** (mean |error| of the evader's velocity change over 0.2 s, m/s; test set = seed-200 Plain and AMSPBH evaders plus the Luring† final evaders; [RESULTS § F34/F38](RESULTS.md#f38)):
 
-| estimator | test, fixed / RLS | F27† evaders, fixed / RLS |
+| estimator | test, fixed / RLS | Luring† evaders, fixed / RLS |
 |---|---|---|
 | zero prediction | 0.551 | — |
 | finite-difference persistence | 0.198 | — |
@@ -277,7 +293,7 @@ Offline, on the recordings used to train our estimator; the predictor is fed its
 | GRU, all samples | 0.116 / 0.114 | 0.153 / 0.155 |
 | GRU, 1.5M samples (used by the GRU variant) | 0.150 / 0.146 | 0.194 / 0.196 |
 
-- **The amount of data matters more than the network.** Removing the 1.5M-sample cap lowers the MLP's error by 16 %. At equal data the GRU is only 6 % better with a fixed readout, 3 % with RLS, and equal on the F27† evaders.
+- **The amount of data matters more than the network.** Removing the 1.5M-sample cap lowers the MLP's error by 16 %. At equal data the GRU is only 6 % better with a fixed readout, 3 % with RLS, and equal on the Luring† evaders.
 - **RLS lowers error by only 0.002-0.010 once the basis is good.**
 
 **Closed loop** (stage-24 Hedge γ = 0.7 pursuers, evaluated with the F37 protocol; primary uniform-sampling results are in § B; [stage-23 re-analysis](RESULTS.md#final-s23)):
@@ -484,23 +500,23 @@ Offline, on the learned basis ([RESULTS § F40](RESULTS.md#f40)). Rules:
 
 Test error (m/s):
 
-| basis | fixed | RLS | Kalman filter | changepoint | bank | bank on F27† evaders (RLS) |
+| basis | fixed | RLS | Kalman filter | changepoint | bank | bank on Luring† evaders (RLS) |
 |---|---|---|---|---|---|---|
 | MLP | 0.160 | 0.150 | 0.149 | 0.149 | 0.152 | 0.188 (0.193) |
 | GRU (capped) | 0.150 | 0.146 | 0.146 | 0.146 | 0.147 | 0.191 (0.196) |
 
-Error around an evader switch (MLP; the switch pair includes the F27† final evader):
+Error around an evader switch (MLP; the switch pair includes the Luring† final evader):
 
 | direction, window | fixed | RLS | Kalman filter | changepoint | bank |
 |---|---|---|---|---|---|
-| F27† → plain, 50 steps before | 0.183 | 0.180 | 0.178 | 0.177 | 0.171 |
-| F27† → plain, 0-25 steps after | 0.266 | 0.266 | 0.265 | 0.263 | 0.260 |
-| plain → F27†, 50 steps before | 0.172 | 0.161 | 0.160 | 0.160 | 0.164 |
-| plain → F27†, 0-25 steps after | 0.235 | 0.241 | 0.242 | 0.240 | 0.233 |
+| Luring† → plain, 50 steps before | 0.183 | 0.180 | 0.178 | 0.177 | 0.171 |
+| Luring† → plain, 0-25 steps after | 0.266 | 0.266 | 0.265 | 0.263 | 0.260 |
+| plain → Luring†, 50 steps before | 0.172 | 0.161 | 0.160 | 0.160 | 0.164 |
+| plain → Luring†, 0-25 steps after | 0.235 | 0.241 | 0.242 | 0.240 | 0.233 |
 
 - **All adaptive rules land within 0.003 of each other** on steady evaders, about 0.01 below the fixed readout.
 - **A switch raises error by 40-50 % for every rule, and no rule removes the jump.**
-- **Adaptive rules start worse after a switch.** After plain → F27†, RLS, Kalman and changepoint are worse than the fixed readout in the first 0.5 s, because they start from the readout fitted to the first evader.
+- **Adaptive rules start worse after a switch.** After plain → Luring†, RLS, Kalman and changepoint are worse than the fixed readout in the first 0.5 s, because they start from the readout fitted to the first evader.
 - **The bank is the only rule with a consistent edge, and it is small** (best or near-best in 6 of 8 switch windows, by 0.002-0.012).
 - **The basis decides prediction quality, not the readout rule.**
 
