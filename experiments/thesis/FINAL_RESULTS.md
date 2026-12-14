@@ -270,7 +270,9 @@ The matrices show each campaign's in-campaign trajectory, not a head-to-head ran
 
 Offline, on the recordings used to train our estimator; the predictor is fed its own inputs at every step of the recorded episodes ([RESULTS § F41](RESULTS.md#f41)). Errors: evader position 1 / 5 / 10 steps ahead (m), and the evader's velocity change over 10 steps (m/s).
 
-| predictor | position, 1 step | position, 5 steps | position, 10 steps | velocity change | velocity change, Luring† evaders |
+[Position-error scatter plot](final_results/fig_d1_predictor_position_error.png); regenerate with `python scripts/experiments/thesis/plot_d1_predictors.py`.
+
+| predictor | position, 1 step | position, 5 steps | position, 10 steps | velocity change | velocity change, F27† evaders |
 |---|---|---|---|---|---|
 | constant velocity | 0.0008 | 0.0153 | 0.0579 | 0.550 | 0.615 |
 | OPEN EPN, K = 5 (as published) | 0.0215 | 0.0254 | — | — | — |
