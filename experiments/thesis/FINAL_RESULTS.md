@@ -73,6 +73,10 @@ Alternating self-play, 26 stages x 50M frames:
 - *Training:* offline, on recorded self-play of Plain and AMSPBH pursuers against Plain and AMSPBH evaders, with the data capped at 1.5M samples.
 - *RLS:* forgetting factor 0.999, initial covariance 0.01, reset every episode.
 
+![F34 MLP estimator validation loss](final_results/fig13_estimator_validation_loss.png)
+
+Validation MSE is the mean squared 3D velocity-change error. The curves show the shared readout and the per-opponent training heads; training-set loss was not saved. The values come from the F34 estimator checkpoint.
+
 In the estimator campaigns the evader trains against frozen pursuers that use the same estimator; the evaders themselves always get the plain observation.
 
 **Evader-family differences: estimator training set vs. final set**
