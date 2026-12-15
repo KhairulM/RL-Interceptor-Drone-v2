@@ -4,6 +4,11 @@ Goal: when the mocap, the state estimate, the radio link, the policy or the host
 safe state (hovering, landed or motors off) instead of flying a bad command. Part B lists bugs found in the current
 code; several of them are safety problems on their own.
 
+Current shutdown behavior (2026-12-15): both HOLD and LAND verdicts stop the chase, brake the drones, and start
+their landing sequence together without a timed hover. The legacy `safety.hold_s` key is accepted but ignored.
+EMERGENCY still stops the affected drone's motors while the other drone lands. The simulator results below record
+the earlier behavior.
+
 ## Status (2026-11-12)
 
 Implemented: `safety.py` (SafetyMonitor: rows 1-4, 6-11 and 15 of A2; MocapGate), the high-severity bugs B1-B4 and
@@ -43,7 +48,7 @@ harder, a position setpoint makes the firmware brake.
 | Level | Action | Needs a trustworthy state estimate? |
 |---|---|---|
 | WARN | log only; keep flying | - |
-| HOLD | stop the policy; position setpoint at the drone's current EKF position for `hold_s`, then LAND | yes |
+| HOLD | stop the policy; brake and land both drones, with no timed hover | yes |
 | LAND | high-level `land()` on both drones **at the same time** | yes (onboard) |
 | EMERGENCY | supervisor emergency stop (motors off) | no |
 

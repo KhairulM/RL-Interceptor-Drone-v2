@@ -3,8 +3,8 @@
 Pure numpy (no cflib / ROS / torch) so every detector is unit-tested (tests/test_deploy_safety.py).
 
 * :class:`SafetyMonitor` checks both drones every control tick and returns one :class:`Verdict` with a graded level:
-  OK < WARN < HOLD < LAND < EMERGENCY. Levels latch (a run never de-escalates) and HOLD escalates to LAND when its
-  cause persists.
+  OK < WARN < HOLD < LAND < EMERGENCY. Levels latch (a run never de-escalates). The controller responds to both
+  HOLD and LAND by stopping the policy, braking and landing immediately, with no timed hover.
 * :class:`MocapGate` checks each OptiTrack rigid-body frame before it is forwarded to a Crazyflie's estimator: it drops
   position jumps and suspected rigid-body swaps and records per-body health (time since the last accepted frame,
   consecutive rejections).
@@ -23,7 +23,7 @@ import numpy as np
 class Level(enum.IntEnum):
     OK = 0
     WARN = 1
-    HOLD = 2        # stop the policy, hold position, then land
+    HOLD = 2        # stop the policy, brake, then land (no timed hover)
     LAND = 3        # land every drone (onboard estimator still trusted)
     EMERGENCY = 4   # motors off on the affected drone(s)
 
@@ -63,7 +63,7 @@ class SafetyConfig:
     mocap_timeout: float = 0.2          # s without an accepted mocap frame -> HOLD
     mocap_land_after: float = 0.5       # s -> LAND
     mocap_max_rejects: int = 5          # consecutive rejected mocap frames -> HOLD
-    hold_s: float = 1.0                 # HOLD duration before landing
+    hold_s: float = 0.0                 # legacy config key; accepted but ignored (no timed hover)
     strict_preflight: bool = True       # refuse to take off without estimator convergence / mocap alignment
     # MocapGate
     mocap_max_speed: float = 5.0        # m/s used for the jump gate

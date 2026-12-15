@@ -1128,26 +1128,6 @@ class PursuitEvasionController:
                 return
             time.sleep(min(self.control_dt, remaining))
 
-    def _hold(self, drones, duration: float) -> None:
-        """Hold each real drone at its current position (and yaw) for ``duration`` seconds."""
-        targets = []
-        for d in drones:
-            s = d.get_state() if isinstance(d, CrazyflieDrone) else None
-            if s is not None and np.all(np.isfinite(s.pos)):
-                targets.append((d, s.pos.copy(), _quat_to_rpy_deg(s.quat_wxyz)[2]))
-        if targets:
-            logger.warning('[pe] HOLD for %.1f s at the current positions.', duration)
-        end = time.time() + duration
-        while targets and time.time() < end:
-            self._stop_low_drones(drones)
-            targets = [t for t in targets if t[0] in drones]
-            for d, p, yaw in targets:
-                try:
-                    d.send_position_setpoint(p[0], p[1], p[2], yaw_deg=yaw)
-                except Exception:
-                    pass
-            time.sleep(self.control_dt)
-
     def _brake(self, drones) -> None:
         """Slow every moving real drone to rest together: world-frame velocity setpoints ramping linearly from its
         current velocity to zero at flight.brake_decel (|v| / brake_decel seconds), then 0.2 s at zero."""
@@ -1212,9 +1192,8 @@ class PursuitEvasionController:
                     logger.exception('[pe] emergency stop failed for %s', role)
                 drones = [x for x in drones if x is not d]
         self._stop_low_drones(drones)
+        # HOLD and LAND faults both brake and descend, without a timed hover.
         self._brake(drones)
-        if fault is not None and fault.level == Level.HOLD:
-            self._hold(drones, self.safety_cfg.hold_s)
         # SAFETY_PLAN B1: every drone at once. A firmware landing switches the motors off when its plan ends, wherever
         # the drone is (planner.c: LANDING -> IDLE -> null setpoint); in CrazySim a pursuer still 0.97 m up then fell
         # at 3.4 m/s. So: go_to (x, y, LAND_HOVER_Z), which keeps holding, wait until each drone is really there,

@@ -21,10 +21,11 @@ policy:
   # Folder with policy_ts.pt + metadata.json (+ esn.pt / adapter_basis.pt when the
   # policy observes an estimator). Its metadata role (pursuer | evader) picks
   # which drone section below is "self".
-  # artifact_dir: artifacts/thesis_uniform_best/estimator_rls_s100/pursuer
-  artifact_dir: artifacts/thesis_uniform_best/estimator_fixed_s200/pursuer
+  artifact_dir: artifacts/thesis_uniform_best/estimator_rls_s100/pursuer
+  # artifact_dir: artifacts/thesis_uniform_best/estimator_fixed_s200/pursuer
   # artifact_dir: artifacts/thesis_uniform_best/plain_s200/pursuer
   # artifact_dir: artifacts/thesis_F25_roncero_s100/pursuer
+  # artifact_dir: artifacts/thesis_D4_uniform_t09_s300/pursuer
 
 # -- Opponent -----------------------------------------------------------------
 opponent:
@@ -32,16 +33,18 @@ opponent:
   # mode: policy  -> artifact of the OPPOSING role (here the same campaign's
   # final evader, stage 25).
   # artifact_dir: artifacts/thesis_uniform_best/estimator_rls_s100/evader_stage23
-  artifact_dir: artifacts/thesis_uniform_best/estimator_fixed_s200/evader_stage23
+  # artifact_dir: artifacts/thesis_uniform_best/estimator_fixed_s200/evader_stage23
   # artifact_dir: artifacts/thesis_uniform_best/plain_s200/evader_stage23
+  artifact_dir: artifacts/thesis_F27_v4_s0/evader_stage23
   # artifact_dir: artifacts/thesis_F25_roncero_s100/evader_stage23
   # mode: policy only: hand the opponent drone to a second policy during the run (the thesis
   # switching evaders). The new policy keeps the drone's previous action. null = no switch.
   # F8 -> F10: artifact_dir = artifacts/thesis_F8_roncero_s0/evader and
   #   switch: {artifact_dir: artifacts/thesis_F10_nofix_s0/evader, after_s: 1.0}
   # (after_s: s after the chase starts; thesis 0.5, 1.0 or 1.5). Swap the two for F10 -> F8.
-  # switch: {artifact_dir: artifacts/thesis_F10_nofix_s0/evader, after_s: 2.0}
-  switch: null
+  switch: {artifact_dir: artifacts/thesis_uniform_best/plain_s200/evader_stage23, after_s: 1.0}
+  # switch: {artifact_dir: artifacts/thesis_F27_v4_s0/evader_stage23, after_s: 1.0}
+  # switch: null
   # mode: cf  -> a real Crazyflie tracked by mocap but flown by something else.
   # mode: scripted  -> the opponent Crazyflie takes off and flies position setpoints:
   scripted:
@@ -99,17 +102,18 @@ logging:
                                # (incl. the estimator output) to compare deploy vs sim.
   debug_period_s: 0.5          # Min seconds between debug_obs dumps.
   publish_tf: true             # Publish mocap poses on /tf (parent: mocap.world_frame).
-  csv_dir: logs/debug-f36-flips                # Folder for one CSV (row per tick) + JSON sidecar per flight; null = off.
+  csv_dir: logs/defense-demo   # Folder for one CSV (row per tick) + JSON sidecar per flight; null = off.
 
 # -- Pursuer drone config ----------------------------------------------------
 pursuer:
   name: pursuer
-  # uri: radio://0/100/2M/E7E7E7E701
-  uri: udp://127.0.0.1:19850
+  uri: radio://0/100/2M/E7E7E7E701
+  # uri: udp://127.0.0.1:19850
   cache_dir: ./cache-pursuer
   control_dt: 0.02
   log_period_ms: 20
-  max_thrust_pwm: 55700.0      # 85% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
+  # max_thrust_pwm: 55700.0      # 85% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
+  max_thrust_pwm: 65535.0      # 100% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
   rate_sign: [1.0, 1.0, -1.0]  # [roll, pitch, yaw]; the firmware negates yaw in the legacy setpoint packet
   state_timeout: 0.1
   min_altitude: 0.1
@@ -117,19 +121,20 @@ pursuer:
 # -- Evader drone config -----------------------------------------------------
 evader:
   name: evader
-  # uri: radio://1/80/2M/E7E7E7E702
-  uri: udp://127.0.0.1:19851
+  uri: radio://1/80/2M/E7E7E7E702
+  # uri: udp://127.0.0.1:19851
   cache_dir: ./cache-evader
   control_dt: 0.02
   log_period_ms: 20
-  max_thrust_pwm: 55700.0      # 85% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
+  # max_thrust_pwm: 55700.0      # 85% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
+  max_thrust_pwm: 65535.0      # 100% cap: real hover ~73%; leaves headroom for the rate loop (12-10 brake flips)
   rate_sign: [1.0, 1.0, -1.0]  # [roll, pitch, yaw]; the firmware negates yaw in the legacy setpoint packet
   state_timeout: 0.1
   min_altitude: 0.1
 
 # -- Motion capture (OptiTrack / NatNet) -------------------------------------
 mocap:
-  enabled: false
+  enabled: true
   server_ip: 192.168.0.210
   local_ip: ""
   multicast_address: 239.255.42.99
@@ -143,16 +148,16 @@ mocap:
   orientation_align_time: 2.0
 
 # -- Safety layer (safety.py; SAFETY_PLAN.md) ---------------------------------
-# Checked every control tick for both drones. Responses: HOLD (hover in place for hold_s, then land),
-# LAND (both drones land at the same time), EMERGENCY (motors off on the affected drone, the other lands).
+# Checked every control tick for both drones. Responses: HOLD / LAND (stop the chase, brake, then land
+# both drones together without a timed hover), EMERGENCY (motors off on the affected drone, the other lands).
 safety:
   enabled: true
-  strict_preflight: false        # refuse to take off if mocap is not aligned / the estimator has not converged /
+  strict_preflight: true        # refuse to take off if mocap is not aligned / the estimator has not converged /
                                 # a drone starts outside the arena, not level or with a stale / non-finite state
   evader_geofence_margin: 0.2   # evader's hard fence = arena + margin (incl. ceiling) -> LAND
   pursuer_geofence_margin: 0.2  # pursuer's fence; null = none
                                 # Set to the room the lab has beyond the arena walls and below the ceiling.
-  stop_lookahead_s: 0.3         # predicted position (p + v * t) outside the fence -> HOLD
+  stop_lookahead_s: 0.1         # predicted position (p + v * t) outside the fence -> HOLD
   min_altitude: 0.10            # -> EMERGENCY (motors off); also checked throughout shutdown
   max_descent_speed: 2.5        # m/s below descent_check_alt -> HOLD (brake; motors-off would hit harder)
   descent_check_alt: 0.6
@@ -168,5 +173,4 @@ safety:
   mocap_max_speed: 5.0          # m/s, jump gate: |dp| > v * dt + mocap_jump_tol is rejected
   mocap_jump_tol: 0.05
   mocap_swap_tol: 0.05          # a body reading where the other body was -> swap suspected -> LAND
-  hold_s: 1.0
   inject: {kind: none, at_s: 5.0}   # simulator only: stale_opponent | nan_action | position_jump | tilt

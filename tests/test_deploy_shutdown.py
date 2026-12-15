@@ -118,14 +118,31 @@ class ShutdownTest(unittest.TestCase):
         self.assertIn(("estop", "pursuer"), [(k, n) for k, n, _ in log])
         self.assertEqual([n for k, n, _ in log if k == "land"], ["evader"])
 
-    def test_hold_then_land_both(self):
+    def test_hold_fault_brakes_then_lands_both_without_hover_delay(self):
         v = Verdict()
         v.raise_to(Level.HOLD, "stale")
         c, log = controller(v)
-        c.shutdown()
+        c.safety_cfg.hold_s = 10.0                         # legacy configs cannot reintroduce the hover delay
+        c.brake_decel = 20.0
+        c.own.get_state = lambda: SimpleNamespace(pos=np.array([0.0, 0.0, 1.0]),
+                                                  quat_wxyz=np.array([1.0, 0, 0, 0]),
+                                                  lin_vel=np.array([2.0, 0.0, 0.0]))
+        clock = [10.0]
+        descent_started = []
+
+        def sleep(duration):
+            clock[0] += duration
+            if not descent_started and any(k == "goto" for k, _, _ in log):
+                descent_started.append(clock[0] - duration)
+
+        with patch.object(pec_ctrl.time, "time", side_effect=lambda: clock[0]), \
+                patch.object(pec_ctrl.time, "sleep", side_effect=sleep):
+            c.shutdown()
         kinds = [k for k, _, _ in log]
-        self.assertIn("hold", kinds)
-        self.assertLess(kinds.index("hold"), kinds.index("land"))
+        self.assertNotIn("hold", kinds)
+        self.assertEqual(next(v for k, n, v in reversed(log) if k == "vel" and n == "pursuer"), (0.0, 0.0, 0.0))
+        self.assertLess(max(i for i, k in enumerate(kinds) if k == "vel"), kinds.index("goto"))
+        self.assertLess(descent_started[0] - 10.0, 0.4)      # only the 0.1 s brake ramp + 0.2 s settling
         self.assertEqual(sorted(n for k, n, _ in log if k == "land"), ["evader", "pursuer"])
 
     def test_below_min_altitude_stops_only_affected_drones(self):
@@ -208,13 +225,10 @@ class BrakeTest(unittest.TestCase):
 class ShutdownLandingTest(unittest.TestCase):
 
     def test_floor_is_checked_throughout_shutdown_after_capture(self):
-        for phase in ("vel", "hold", "goto", "land"):
+        for phase in ("vel", "goto", "land"):
             for role in ("pursuer", "evader"):
                 with self.subTest(phase=phase, role=role):
-                    fault = Verdict() if phase == "hold" else None
-                    if fault is not None:
-                        fault.raise_to(Level.HOLD, "stale")
-                    c, log = controller(fault)
+                    c, log = controller()
                     c._outcome = "capture"
                     clock = [10.0]
                     low = [False]
