@@ -6,6 +6,7 @@ import re
 import time
 from statistics import mean
 
+import analysis
 import common
 from common import OUT, THESIS_TASK, log_progress, run_campaign, wait_campaign
 import f37_final_eval as f37
@@ -162,19 +163,31 @@ def analyse(jobs):
         per_seed[str(seed)] = row
     metrics = [k for k, v in per_seed["0"].items() if isinstance(v, float)]
     averages = {m: mean(per_seed[str(s)][m] for s in SEEDS) for m in metrics}
+    ci = {m: list(analysis.bootstrap_ci([per_seed[str(s)][m] for s in SEEDS])[1:]) for m in metrics}
+    for group in ("cross_variant", "cross_seed"):
+        values = [per_seed[str(s)][group]["J"] for s in SEEDS]
+        averages[group + "_j"] = mean(values)
+        ci[group + "_j"] = list(analysis.bootstrap_ci(values)[1:])
     contrasts = {}
     for arm in ("V2_uniform", "V1_uniform", "B2_uniform"):
         contrasts[arm] = {
             m: {"per_seed": [per_seed[str(s)][m] - baseline[arm]["per_seed"][str(s)][m] for s in SEEDS],
-                "mean": mean(per_seed[str(s)][m] - baseline[arm]["per_seed"][str(s)][m] for s in SEEDS)}
+                "mean": mean(per_seed[str(s)][m] - baseline[arm]["per_seed"][str(s)][m] for s in SEEDS),
+                "ci": list(analysis.bootstrap_ci(
+                    [per_seed[str(s)][m] - baseline[arm]["per_seed"][str(s)][m] for s in SEEDS])[1:])}
             for m in metrics
         }
-    common.save_json(RESULTS, {"seeds": SEEDS, "per_seed": per_seed, "mean": averages, "contrasts": contrasts})
+    common.save_json(RESULTS, {"seeds": SEEDS, "per_seed": per_seed, "mean": averages, "ci": ci,
+                               "contrasts": contrasts})
     lines = ["# D6 uniform GRU + RLS", "", "Three seeds; live RLS; thrust ratio 1.0.", "",
-             "| Metric | Mean | s0 | s100 | s200 |", "|---|---:|---:|---:|---:|"]
+             "| Metric | Mean [95% seed bootstrap CI] | s0 | s100 | s200 |", "|---|---:|---:|---:|---:|"]
     for metric in metrics:
-        lines.append(f"| {metric} | {averages[metric]:.4f} | " +
+        lines.append(f"| {metric} | {averages[metric]:.4f} [{ci[metric][0]:.4f}, {ci[metric][1]:.4f}] | " +
                      " | ".join(f"{per_seed[str(s)][metric]:.4f}" for s in SEEDS) + " |")
+    for group in ("cross_variant", "cross_seed"):
+        key = group + "_j"
+        lines.append(f"| {key} | {averages[key]:.4f} [{ci[key][0]:.4f}, {ci[key][1]:.4f}] | " +
+                     " | ".join(f"{per_seed[str(s)][group]['J']:.4f}" for s in SEEDS) + " |")
     lines += ["", "Paired differences against uniform arms are in results.json. Cross-variant banks differ by arm; "
               "F39 changes both sampler and RLS and is not an isolated comparison."]
     with open(os.path.join(ROOT, "summary.md"), "w") as f:

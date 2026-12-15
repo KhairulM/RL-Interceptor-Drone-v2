@@ -1,6 +1,6 @@
 # Final results: learned opponent models for quadrotor pursuit-evasion self-play
 
-Status 2026-12-13 KST. Every number comes from [RESULTS.md](RESULTS.md), the only source of numbers; each section links its source. Figures: `final_results/`, made by `scripts/experiments/thesis/final_results_figs.py`. The research question is RQ2: does a learned opponent model, with or without online adaptation, give a better pursuer?
+Status 2026-12-15 KST. Every number comes from [RESULTS.md](RESULTS.md), the only source of numbers; each section links its source. Figures: `final_results/`, made by `scripts/experiments/thesis/final_results_figs.py`. The research question is RQ2: does a learned opponent model, with or without online adaptation, give a better pursuer?
 
 ## Contents
 
@@ -53,7 +53,7 @@ Alternating self-play, 26 stages x 50M frames:
 - **Opponents:** frozen. The three primary thesis arms use uniform sampling on both roles (γ = 1.0); their Hedge γ = 0.7 counterparts are in ablation D3. AMSPBH and the other historical campaigns use Roncero's Hedge sampler (γ = 0.7, η = 2). Training stages 0 and 1 use scripted opponents.
 - **Seeds:** three per variant (0 / 100 / 200).
 - **Evaluated policy:** the final **stage-24 pursuer**.
-- **Reproducibility:** runs are bit-deterministic given the seed. A rerun of the GRU campaigns reproduced all 78 checkpoints exactly ([RESULTS § F39](RESULTS.md#f39)).
+- **Reproducibility:** a rerun of the F39 fixed-GRU Hedge campaigns reproduced all 78 checkpoints exactly given the seed ([RESULTS § F39](RESULTS.md#f39)); the D6 campaigns have not been rerun.
 
 ### A.4 Pursuer variants
 
@@ -65,6 +65,7 @@ Alternating self-play, 26 stages x 50M frames:
 | **AMSPBH** | F25 | Hedge (γ = 0.7) | Roncero's | nothing; our reimplementation of Sanchez Roncero et al.'s method (Roncero's rules + Hedge self-play) |
 | Hedge counterparts (ablation D3) | F36 / F35 / F33 | Hedge (γ = 0.7) | thesis | the same three thesis setups as the primary arms, with Hedge sampling |
 | GRU estimator (ablation D2) | F39 | Hedge (γ = 0.7) | thesis | a GRU-based estimator, readout fixed |
+| GRU estimator + RLS (follow-up D2) | D6 | uniform (γ = 1.0) | thesis | capped GRU estimator with its tuned readout adapted online in training and testing |
 
 **The estimator** (F34; [RESULTS § F34/F38](RESULTS.md#f38)):
 - *Input:* the last 10 steps (0.2 s) of [relative position, relative velocity, own velocity].
@@ -116,6 +117,7 @@ Policies marked **†** in this document were trained under earlier thesis rules
 - **Final set:** unchanged: stage-23 evaders from F23†, F24†, Luring† and F25 (AMSPBH); a Hedge-trained pursuer excludes its own campaign.
 - **Cross-variant bank (F37 amendment 5; evaluated):** for a pursuer from uniform-trained arm *A*, use F25 AMSPBH evaders plus every stage-23 evader from the other two uniform-trained arms, across all three seeds. This gives 9 opponents per pursuer: three F25 evaders and six evaders from the other arms. Give equal weight to each seed-specific source campaign. The bank is arm-specific; exclude all evaders from the pursuer's own variant.
 - **Cross-seed bank (F37 amendment 5; evaluated):** for a pursuer from arm *A* and seed *s*, use that same arm's stage-23 evaders from the other two seeds. This gives two opponents per pursuer; the bank is specific to the pursuer's arm and seed, not shared across arms.
+- **D6 follow-up banks:** GRU + RLS cross-variant uses 12 evaders: three F25 and all nine from the three existing uniform arms. Its cross-seed bank uses the other two D6 evaders. Both are arm-specific; they are not matched cross-arm comparisons ([RESULTS § D6](RESULTS.md#d6-uniform-gru-rls)).
 - **Legacy F37 pools:** historical “cross bank” and “common bank” values in [RESULTS.md](RESULTS.md) use the old F37 pools: cross bank = F25/F33/F35/F36/F39, with a Hedge-trained pursuer excluding its own campaign; common bank = the same 10 other-seed opponents from those five families. These values are not results for the new cross-variant or cross-seed banks.
 - **Evaluation complete:** 99 unique matchups (81 cross-variant, 18 cross-seed); 27 existing F25 matchups were reused and 72 were newly evaluated. Results: [F37 amendment 5](RESULTS.md#f37-uniform-banks).
 - **AMSPBH extension (F37 amendment 6; evaluated):** F25 is AMSPBH's own variant, so its cross-variant bank excludes F25 evaders and uses all 9 stage-23 evaders from the three uniform-trained arms. Its cross-seed bank uses the other two F25 seeds.
@@ -254,7 +256,7 @@ The matrices show each campaign's in-campaign trajectory, not a head-to-head ran
 3. **The quality of the prediction matters more than how the readout adapts.**
    - Swapping in a better-trained estimator at test time raises J by 0.03-0.07 without retraining (D2).
    - Offline, readout rules move prediction error by at most 0.01, while data and architecture move it by 0.02-0.04 (D2, D7).
-   - A GRU estimator that predicts better offline gives a worse pursuer in closed loop (D2).
+   - Under Hedge, a fixed-readout GRU estimator that predicts better offline gives a worse pursuer in closed loop (D2).
 4. **No pursuer is robust to a dedicated exploiter.** Main-arm exploitability ranges from 0.716 to 0.880; uniform Plain is most exploitable against the AMSPBH-rule exploiter.
 5. **A scripted evader does not separate the variants.** Against Roncero's APF evader every pursuer reaches J 0.945-0.976; the estimator arms' advantage appears against learned evaders.
 6. **In-campaign matrices are not cross-variant rankings.** Evader sets differ by campaign; the legacy F37 common bank compares all main arms against the same ten opponents per seed. The established Hedge-trained F36/F35 evader sources are generally harder than Plain and AMSPBH sources.
@@ -312,11 +314,36 @@ Offline, on the recordings used to train our estimator; the predictor is fed its
 | Estimator w/ RLS (MLP, 1.5M) | 0.652 | 6.88 | 0.692 / 0.715 | 0.662 | 0.594 | 0.595 |
 | Estimator w/ RLS, full MLP swapped in at test | 0.719 | 6.06 | 0.677 / 0.690 | 0.708 | 0.636 | 0.635 |
 
-- **The GRU's offline edge does not carry over.**
+- **The fixed-readout GRU's offline edge does not carry over in the Hedge campaigns.**
   - Its pursuers are worse than the MLP's on every test: final set −0.138 and legacy cross bank −0.112, both on all seeds.
   - Its campaigns collapse late: from stage 14 the pursuer neutralises its newest evader in only 0.24 of episodes, and timeouts reach 0.66.
   - Its evaders are about as hard as the MLP campaign's, so the collapse is a weaker pursuer, not harder opponents.
   - The registered head-to-head that picked the MLP for the RLS variant (score 0.635 vs 0.465) used F37's original final set (stage-23 and stage-25 evaders) ([RESULTS § F39](RESULTS.md#f39)).
+
+**Uniform GRU + live RLS follow-up (experiment D6).** Three new 26-stage campaigns (seeds 0 / 100 / 200) used the F38b capped GRU, uniform sampling and live RLS in training and evaluation. Their F37-style evaluation completed all 81 jobs; the 216 new matchups had at least 3,270 episodes each ([RESULTS § D6](RESULTS.md#d6-uniform-gru-rls)).
+
+| Test | GRU + RLS, mean [95% seed bootstrap CI] |
+|---|---:|
+| Post-switch J | 0.678 [0.629, 0.763] |
+| Failure-penalized switch time (s) | 6.344 [5.163, 7.857] |
+| Exploitability, thesis / Roncero rules | 0.889 [0.852, 0.963] / 0.673 [0.454, 0.859] |
+| Final set / legacy cross / legacy common J | 0.648 / 0.550 / 0.554 |
+| Cross-variant / cross-seed J | 0.634 / 0.460 |
+| APF J | 0.925 |
+
+Paired against uniform MLP + live RLS, post-switch J is −0.139 and legacy common-bank J −0.125, both negative on all three seeds; against uniform Plain, post-switch J is +0.193, positive on all seeds. These compare full trained arms, not an isolated architecture or RLS effect. The fixed-GRU F39 campaigns used Hedge, so comparing them with this follow-up changes both sampler and RLS; there is no uniform fixed-GRU training arm. Three-seed uncertainty is substantial.
+
+**GRU vs MLP generalisation.** The chart shows the uniform-trained, live-RLS arms against stage-23 learned evaders. Bars show three-seed means; whiskers show seed min-max ([RESULTS § D6](RESULTS.md#d6-uniform-gru-rls), [F37 uniform banks](RESULTS.md#f37-uniform-banks)).
+
+![GRU and MLP generalisation](final_results/fig_gru_mlp_generalisation.png)
+
+| Bank | MLP + RLS J | GRU + RLS J |
+|---|---:|---:|
+| Final set | 0.771 | 0.648 |
+| Cross-variant | 0.848 | 0.634 |
+| Cross-seed | 0.757 | 0.460 |
+
+The final set is shared; the cross-variant and cross-seed banks differ by arm and do not support matched cross-arm comparisons. The MLP cross-variant bank has nine opponents; the GRU bank has 12. Each cross-seed bank uses the other two seeds of its own arm.
 
 **Full-data estimator swap at evaluation.** F37 also evaluated the same F35 and F36 pursuers after replacing their capped F34 MLP with F38's MLP trained without the 1.5M-window cap (about 6.9M training windows). The policies were **not retrained**: V1_full retains a fixed readout and V2_full uses live RLS. These are Hedge γ = 0.7 pursuers, not the uniform campaigns in § B. Offline test error falls from 0.160 to 0.129 m/s with a fixed readout and from 0.150 to 0.126 m/s with RLS ([RESULTS § F34/F38](RESULTS.md#f38), [F37](RESULTS.md#f37)).
 
@@ -493,7 +520,7 @@ Lines: mean of three seeds for the two MLP variants; bands: seed min-max. The GR
 - **Error roughly doubles as the evaders improve.** After the scripted stage P0, error falls to 0.12-0.15 at P2 and roughly doubles by the last stages for both MLP variants.
 - **The cause is distribution shift.** The estimator was trained on evaders from Plain and AMSPBH self-play, so the harder late evaders of the estimator campaigns are outside its training data.
 - **RLS does not stop the growth.** With RLS, error is only slightly lower in the late stages (0.276 vs 0.290 at P24).
-- **The GRU stays lower (0.18 at P24), yet its pursuer is the weakest (D2).**
+- **The fixed-readout GRU stays lower (0.18 at P24), yet its Hedge pursuer is the weakest of these three (D2).**
 
 ### D7. Readout adaptation rules
 
@@ -557,7 +584,7 @@ Same Hedge γ = 0.7 stage-24 pursuers; only the evaluation-time readout changes 
 
 | reference paper | its claim or setting | what this thesis shows |
 |---|---|---|
-| Sanchez Roncero et al. 2026 (AMSPBH) | Hedge self-play with a memoryless pursuer observing opponent position + velocity; lists online adaptation and recurrent policies as future work | Reimplemented as the AMSPBH baseline under its own rules. Adding a learned opponent estimator gives a better pursuer: legacy common bank +0.145 to +0.194, and +0.180 to +0.222 against AMSPBH's own evaders, all seeds. Online adaptation (RLS) and a recurrent estimator (GRU) do not add to it (D2, D8). |
+| Sanchez Roncero et al. 2026 (AMSPBH) | Hedge self-play with a memoryless pursuer observing opponent position + velocity; lists online adaptation and recurrent policies as future work | Reimplemented as the AMSPBH baseline under its own rules. Adding a learned opponent estimator gives a better pursuer: legacy common bank +0.145 to +0.194, and +0.180 to +0.222 against AMSPBH's own evaders, all seeds. In the tested comparisons, MLP readout adaptation gives no consistent gain, and the fixed-readout GRU Hedge arm underperforms the fixed-MLP Hedge arm; the uniform GRU + RLS follow-up is not an isolated RLS ablation (D2, D8). |
 | Tang et al. 2026 (AgilePE) | gives the pursuer a temporal window of opponent state; PFSP self-play | Our estimator also reads a 0.2 s window but compresses it into a predicted velocity change; it predicts 3-4x better than OPEN's evader predictor (D1). Not compared with AgilePE's policy directly. |
 | Gavin & Bronz 2026 | 3v1 net capture; pursuer observes opponent position + velocity; trajectory prediction out of scope | Not comparable setting (1v1 here). Our results speak to the trajectory-prediction question they leave open: prediction helps, online adaptation of the predictor does not. |
 | All three | real-world flights (Roncero, AgilePE) | Not part of these results. |

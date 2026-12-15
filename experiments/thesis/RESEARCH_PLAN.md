@@ -174,7 +174,7 @@ Pool split (§5) fixed before any D-run.
 - **Evaluation.** Stage-24 pursuers, live RLS only: F37 switch and fixed controls, own 100M-frame thesis-rule and Roncero-rule exploiters, F37 legacy cross and final banks, and APF. Also use stage-23 uniform-arm banks: cross-variant is all three existing uniform arm families plus F25 (12 opponents), and cross-seed is the other two new-arm evaders. Minimum 2048 episodes per matchup. Existing arm banks and results remain unchanged.
 - **Contrasts.** Pair seeds against uniform MLP+RLS, fixed MLP and plain on matched tests; cross-variant banks differ by arm and are descriptive. F39 differs in both sampler and RLS and is not an isolated RLS comparison. No frozen-readout evaluation is requested.
 - **Predictions.** None.
-- **Status.** Two-role smoke passed. An initial three-lane launch was stopped during stage-0 startup to disable inherited online logging; no checkpoints were produced. Three locally logged campaigns completed 2026-12-14 with all 78 checkpoints and settings audited; evaluation running.
+- **Status.** Complete; two-role smoke passed. An initial three-lane launch was stopped during stage-0 startup to disable inherited online logging; no checkpoints were produced. Three locally logged campaigns completed with all 78 checkpoints and settings audited; all 81 evaluation jobs and 216 new matchup records validated. [Results](RESULTS.md#d6-uniform-gru-rls), [summary](D6_uniform_gru_rls/summary.md).
 
 ### Phase A: online adaptation
 
