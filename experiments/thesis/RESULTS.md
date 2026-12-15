@@ -6,9 +6,11 @@ Measured results only. Each section is filled when the experiment finishes, with
 - J = neutralisation rate (capture, evader crash or evader out of bounds), mean over seeds; [ ] = 95 % bootstrap CI over seeds (with 2 seeds, the range of the two values); "supported" = paired CI excludes 0 (coarse with 3-5 seeds). M0 = plain pursuer (observes evader position + velocity, no acceleration).
 - Training radius and primary results: 0.10 m. **0.15 m values are eval-only exact re-scores** of the same episodes ([R15_rescore/](R15_rescore/), `rescore.py`). Every policy and exploiter was trained for 0.10 m, so **J at 0.15 m is an upper bound and exploitability a lower bound for a 0.15 m game**. Sections below write "(0.15 m convention)" for this. Exception: F7 trained its pursuers and exploiters at 0.15 m.
 
-## Summary (updated 2026-12-13 KST; details in the sections below)
+## Summary (updated 2026-12-15 KST; details in the sections below)
 
 One finding per bullet, 0.10 m unless marked; numbers are copied from the linked sections.
+
+- **D6 (uniform GRU estimator + live RLS, three seeds; [section](#d6-uniform-gru-rls)):** relative to the uniform MLP + live-RLS arm, post-switch J is -0.139 and legacy common-bank J -0.125, both lower on every seed; thesis-rule exploitability is +0.152, with mixed seed signs. Relative to uniform Plain, post-switch J is +0.193 on every seed. This is not a GRU RLS-on/off ablation: the existing fixed-GRU campaign used Hedge.
 
 - **F35/F36/F37 (final block under V7: plain B2, MLP estimator fixed V1 / with RLS V2, GRU fixed V3, AMSPBH B1; 3 seeds; [section](#f37)):**
   - **The learned estimator helps; RLS adds nothing consistent.** V2 - B2 post-switch J is +0.177 (capture +0.231) and legacy F37 common-bank J +0.105, both positive on all three seeds; V1 - B2 gives about the same switch gain (+0.166), so V2 - V1 is mixed on every measure except V7-rule exploitability (-0.088). V2 live - frozen is within ±0.013 on every measure.
@@ -107,6 +109,29 @@ One finding per bullet, 0.10 m unless marked; numbers are copied from the linked
 - RQ2 opponent model: [A1a](#a1a) · [A1b](#a1b) · [A2a](#a2a) · [A2b](#a2b) · [A3a](#a3a) · [A3b](#a3b) · [A3c](#a3c) · [A3d](#a3d) · [A3e](#a3e) · [A3f](#a3f)
 - Final runs on a fixed pool: [F1](#f1) · [F2a](#f2a)
 - Self-play: [F2b / F2c](#f2) · [F3](#f3) ([transitivity](#f3-posthoc)) · [F4](#f4) · [F5](#f5) ([post-hoc](#f5-posthoc)) · [F6](#f6) · [F7](#f7) · [F6b](#f6b) · [F8](#f8) ([post-hoc](#f8-posthoc), [F8d](#f8d)) · [F9](#f9) · [F10](#f10) ([three seeds](#f10-seeds)) · [F11](#f11) · [F13](#f13) · [F14: generalization, exploitability and policy switches](#f14) · [F15: switch baseline](#f15-switch-baseline) · [F16: population methods under Roncero's rules](#f16) · [F17](#f17-roncero-acc) · [F18](#f18) · [F19](#f19) · [F20](#f20) · [F21](#f21) · [F23](#f23) · [F24](#f24) · [F31/F32](#f32) · [F34/F38 estimator](#f38) · [F39 head-to-head](#f39) · [F40 readout rules](#f40) · [F41 OPEN EPN](#f41) · [F35-F37 final evaluation](#f37) ([stage-23 re-analysis](#final-s23)) · [audit 2026-11-10](#audit-2026-11-10)
+- Follow-up: [D6 uniform GRU + RLS](#d6-uniform-gru-rls)
+
+<a id="d6-uniform-gru-rls"></a>
+## D6: uniform GRU estimator + live RLS
+
+Three V7 self-play campaigns, seeds 0 / 100 / 200, 26 x 50M frames, uniform opponent sampling and thrust ratio 1.0; F38b's capped GRU and tuned live RLS in training and evaluation. Two-stage smoke passed; all 78 checkpoints and training/evaluation worker settings were audited. All 81 evaluation jobs completed, including six new 100M-frame exploiters. Across the 216 new matchup records, the minimum is 3,270 episodes; nine matching F25 records were reused for the cross-variant bank. No frozen-RLS evaluation was requested. No predictions were registered. Raw per-seed records, exact values and bootstrap intervals: [results.json](D6_uniform_gru_rls/results.json); [summary](D6_uniform_gru_rls/summary.md).
+
+| Metric | Mean [95% seed bootstrap CI] | s0 / s100 / s200 |
+|---|---:|---|
+| Post-switch J | 0.678 [0.629, 0.763] | 0.763 / 0.642 / 0.629 |
+| Failure-penalized switch time (s) | 6.344 [5.163, 7.857] | 5.163 / 6.010 / 7.857 |
+| Exploitability, thesis-rule | 0.889 [0.852, 0.963] | 0.852 / 0.963 / 0.852 |
+| Exploitability, Roncero-rule | 0.673 [0.454, 0.859] | 0.454 / 0.859 / 0.706 |
+| Final-set J, stage-23 | 0.648 [0.557, 0.771] | 0.771 / 0.557 / 0.615 |
+| Legacy cross-bank J, stage-23 | 0.550 [0.465, 0.594] | 0.594 / 0.590 / 0.465 |
+| Legacy common-bank J, stage-23 | 0.554 [0.430, 0.621] | 0.621 / 0.611 / 0.430 |
+| APF J | 0.925 [0.872, 0.962] | 0.941 / 0.872 / 0.962 |
+| Cross-variant J | 0.634 [0.518, 0.791] | 0.791 / 0.518 / 0.593 |
+| Cross-seed J | 0.460 [0.278, 0.637] | 0.637 / 0.465 / 0.278 |
+
+Paired D6 minus uniform MLP + RLS: post-switch J -0.139 [-0.242, -0.061], per seed -0.061 / -0.242 / -0.114; failure-penalized time +2.023 s [+0.738, +2.764]; legacy common-bank J -0.125 [-0.137, -0.105], per seed -0.105 / -0.132 / -0.137. Thesis-rule exploitability changes by +0.152 [-0.062, +0.325] and Roncero-rule by -0.044 [-0.132, +0.112], both mixed across seeds. D6 minus uniform fixed MLP has common-bank J -0.031 [-0.159, +0.054], mixed signs. D6 minus uniform Plain has post-switch J +0.193 [+0.017, +0.339] and final-set J +0.078 [+0.005, +0.224], both positive on all three seeds; common-bank J +0.091 [-0.009, +0.203] is mixed. Intervals over only three seeds are coarse.
+
+The cross-variant bank has 12 opponents (three F25 plus all nine evaders from the existing uniform arms), whereas the existing arms' banks contain nine; these are arm-specific descriptive scores, not paired cross-arm contrasts. In-campaign P24 versus E23 J is 0.652 / 0.768 / 0.265; the opponents differ by campaign. F39's fixed-GRU arm used Hedge, so D6 versus F39 changes both sampler and RLS and cannot isolate RLS. No uniform fixed-GRU training arm was run.
 
 <a id="synthesis"></a>
 

@@ -1,4 +1,4 @@
-"""FINAL_RESULTS figures and numbers, re-analyzed from F37 evaluations (no new simulation runs).
+"""FINAL_RESULTS figures and numbers, based on saved F37 and D6 results (no new simulation runs).
 
 - Historical F37 generalisation pools use stage-23 evaders only:
   legacy cross bank  = F25 / F33 / F35 / F39 / F36, own campaign excluded, equal weight per campaign;
@@ -23,6 +23,8 @@ To redraw only the published charts from the saved data, without touching the wi
     env -u PYTHONPATH .venv/bin/python scripts/experiments/thesis/final_results_figs.py --charts-only --exclude-apf
 To redraw only the combined win matrix:
     env -u PYTHONPATH .venv/bin/python -c 'from scripts.experiments.thesis.final_results_figs import winrate_combined; winrate_combined()'
+To redraw only the GRU vs MLP generalisation chart:
+    env -u PYTHONPATH .venv/bin/python -c 'from scripts.experiments.thesis.final_results_figs import chart_gru_mlp_generalisation; chart_gru_mlp_generalisation()'
 """
 
 import argparse
@@ -548,6 +550,37 @@ def chart_generalisation(res):
     _save(fig, "fig4_generalisation.png")
 
 
+def chart_gru_mlp_generalisation():
+    mlp = _load(os.path.join(OUT, "final_results.json"))["conditions"]["V2_uniform"]
+    mlp_banks = _load(os.path.join(F37, "uniform_banks", "results.json"))["conditions"]["V2_uniform"]
+    gru = _load(os.path.join(REPO, "experiments/thesis/D6_uniform_gru_rls/results.json"))
+    groups = (("Final set", None), ("Cross-variant bank", "cross_variant"),
+              ("Cross-seed bank", "cross_seed"))
+    arms = (("MLP + RLS", COLORS["V2_uniform"]), ("GRU + RLS", "#7B4DA3"))
+    fig, ax = plt.subplots(figsize=(9, 5.5), layout="constrained")
+    _style(ax, "Neutralization rate J", 1.0)
+    for i, (_, bank) in enumerate(groups):
+        for j, (_, color) in enumerate(arms):
+            if bank is None:
+                arm = (mlp, gru)[j]
+                values = [arm["per_seed"][str(seed)]["final_j"] for seed in SEEDS]
+            else:
+                arm = (mlp_banks, gru)[j]
+                values = [arm["per_seed"][str(seed)][bank]["J"] for seed in SEEDS]
+            avg = float(np.mean(values))
+            x = i + (j - 0.5) * 0.29
+            ax.bar(x, avg, width=0.25, color=color, alpha=0.8, zorder=2)
+            ax.errorbar(x, avg, yerr=[[avg - min(values)], [max(values) - avg]], fmt="none",
+                        ecolor="#222222", elinewidth=1.5, capsize=4, capthick=1.5, zorder=3)
+    ax.set_xticks(range(len(groups)), [label for label, _ in groups])
+    ax.legend(handles=[Patch(facecolor=color, alpha=0.8, label=label) for label, color in arms],
+              loc="lower center", bbox_to_anchor=(0.5, 1.01), ncol=2, frameon=False)
+    ax.set_title("GRU vs MLP", pad=35)
+    _note(fig, "Stage-24 pursuers; stage-23 evaders. Both arms use live RLS. "
+               "The final set is shared; cross-variant and cross-seed banks differ by arm.")
+    _save(fig, "fig_gru_mlp_generalisation.png")
+
+
 def chart_apf(c):
     chart_grouped(c, ("apf_j", "apf_capture", "apf_timeout", "apf_evader_fail"),
                   ("Neutralization rate J", "Capture", "Timeout", "Evader exit + crash"),
@@ -612,6 +645,7 @@ def charts(res, include_apf=True):
                   "{:.3f}", "fig3_exploitability.png",
                   "One exploiter per pursuer and rule, trained 100M frames against the frozen stage-24 pursuer.")
     chart_generalisation(c)
+    chart_gru_mlp_generalisation()
     chart_amspbh(c)
     chart_rls_evaders(c)
     chart_stage_curves()
